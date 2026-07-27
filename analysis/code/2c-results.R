@@ -1049,6 +1049,41 @@ add_result("posthoc", "diff_early_vs_later_phase", diff_phase,
                    ifelse(phase_test$p.value < 0.001, "p<0.001",
                           sprintf("p=%.3f", phase_test$p.value))))
 
+# --- Same comparisons on published results, plus summary results by sex ---
+# The blocks above use tool_or_summary. Table 3 and the Results text report
+# significance from published results, so the three comparisons are repeated on
+# tool_results. Summary results posting by sex is compared as well.
+# The difference here comes from the unrounded proportions, not from subtracting
+# two rounded percentages as above.
+
+posthoc_2x2 <- function(data, group, outcome, first, second, key, label) {
+  tab <- table(data[[group]], data[[outcome]])[c(first, second), ]
+  test <- chisq.test(tab)
+  pt <- prop.test(tab[, c("TRUE", "FALSE")])
+  p1 <- tab[first, "TRUE"] / sum(tab[first, ]) * 100
+  p2 <- tab[second, "TRUE"] / sum(tab[second, ]) * 100
+  ci <- pt$conf.int * 100
+  cat(sprintf("  %-24s %.1f%% vs %.1f%%, diff %.1f pp (95%% CI %.1f to %.1f), %s\n",
+              label, p1, p2, p1 - p2, ci[1], ci[2], format_p(test$p.value)))
+  add_result("posthoc", key, round(p1 - p2, 1),
+             sprintf("%.1f%% vs %.1f%%, diff=%.1f pp (95%% CI %.1f to %.1f), %s",
+                     p1, p2, p1 - p2, ci[1], ci[2], format_p(test$p.value)))
+}
+
+cat("\n===== POST-HOC ON PUBLISHED RESULTS =====\n")
+posthoc_2x2(df_lead_sponsor, "Lead_Sponsor_Category", "tool_results",
+            "Industry", "Non-Industry",
+            "diff_industry_vs_non_industry_published", "industry vs non-industry")
+posthoc_2x2(df_sex_posthoc, "Sex_Category", "tool_results", "Male", "Other",
+            "diff_male_vs_other_published", "male vs other")
+posthoc_2x2(df_phase, "Phase_Category", "tool_results",
+            "Early Phase", "Later Phase",
+            "diff_early_vs_later_phase_published", "early vs later phase")
+
+cat("\n===== SUMMARY RESULTS POSTING, BY SEX =====\n")
+posthoc_2x2(df_sex_posthoc, "Sex_Category", "has_summary_results", "Male", "Other",
+            "diff_male_vs_other_summary_results", "male vs other")
+
 # ===== 9. EXPORT =====
 
 # Key-value summary
