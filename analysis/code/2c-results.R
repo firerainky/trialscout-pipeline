@@ -340,6 +340,63 @@ add_result("logistic_enrollment", "p_enrollment_reported",
            ifelse(coef_enrol_rep["log(Enrollment)", "Pr(>|z|)"] < 0.001, "p<0.001",
                   sprintf("p=%.3f", coef_enrol_rep["log(Enrollment)", "Pr(>|z|)"])))
 
+# --- Odds ratios + 95% CI for log(Enrollment) (per e-fold increase in enrolment) ---
+format_p <- function(p) ifelse(p < 0.001, "p<0.001", sprintf("p=%.3f", p))
+
+ci_enrol_pub <- confint(logistic_model_enrolment)
+ci_enrol_rep <- confint(logistic_model_enrolment_any)
+
+or_pub <- exp(coef_enrol_pub["log(Enrollment)", "Estimate"])
+or_pub_ci <- exp(ci_enrol_pub["log(Enrollment)", ])
+or_rep <- exp(coef_enrol_rep["log(Enrollment)", "Estimate"])
+or_rep_ci <- exp(ci_enrol_rep["log(Enrollment)", ])
+
+add_result("logistic_enrollment", "or_enrollment_published", round(or_pub, 3),
+           sprintf("OR=%.3f (95%% CI %.3f-%.3f), %s", or_pub, or_pub_ci[1], or_pub_ci[2],
+                   format_p(coef_enrol_pub["log(Enrollment)", "Pr(>|z|)"])))
+add_result("logistic_enrollment", "or_enrollment_reported", round(or_rep, 3),
+           sprintf("OR=%.3f (95%% CI %.3f-%.3f), %s", or_rep, or_rep_ci[1], or_rep_ci[2],
+                   format_p(coef_enrol_rep["log(Enrollment)", "Pr(>|z|)"])))
+
+# --- Same models with log2(Enrollment): OR per doubling of enrolment ---
+logistic_model_enrolment_log2 <- merged_trials_enrolment %>%
+  filter(!is.na(Enrollment) & Enrollment != 0) %>%
+  glm(tool_results ~ log2(Enrollment), data = ., family = binomial())
+
+logistic_model_enrolment_any_log2 <- merged_trials_enrolment %>%
+  filter(!is.na(Enrollment) & Enrollment != 0) %>%
+  glm(tool_or_summary ~ log2(Enrollment), data = ., family = binomial())
+
+summary(logistic_model_enrolment_log2)
+summary(logistic_model_enrolment_any_log2)
+
+coef_enrol_pub_log2 <- summary(logistic_model_enrolment_log2)$coefficients
+coef_enrol_rep_log2 <- summary(logistic_model_enrolment_any_log2)$coefficients
+
+ci_enrol_pub_log2 <- confint(logistic_model_enrolment_log2)
+ci_enrol_rep_log2 <- confint(logistic_model_enrolment_any_log2)
+
+or_pub_log2 <- exp(coef_enrol_pub_log2["log2(Enrollment)", "Estimate"])
+or_pub_log2_ci <- exp(ci_enrol_pub_log2["log2(Enrollment)", ])
+or_rep_log2 <- exp(coef_enrol_rep_log2["log2(Enrollment)", "Estimate"])
+or_rep_log2_ci <- exp(ci_enrol_rep_log2["log2(Enrollment)", ])
+
+add_result("logistic_enrollment", "beta_enrollment_published_log2",
+           round(coef_enrol_pub_log2["log2(Enrollment)", "Estimate"], 3),
+           sprintf("\u03b2=%.3f", coef_enrol_pub_log2["log2(Enrollment)", "Estimate"]))
+add_result("logistic_enrollment", "or_enrollment_published_per_doubling", round(or_pub_log2, 3),
+           sprintf("OR per doubling=%.3f (95%% CI %.3f-%.3f), %s",
+                   or_pub_log2, or_pub_log2_ci[1], or_pub_log2_ci[2],
+                   format_p(coef_enrol_pub_log2["log2(Enrollment)", "Pr(>|z|)"])))
+
+add_result("logistic_enrollment", "beta_enrollment_reported_log2",
+           round(coef_enrol_rep_log2["log2(Enrollment)", "Estimate"], 3),
+           sprintf("\u03b2=%.3f", coef_enrol_rep_log2["log2(Enrollment)", "Estimate"]))
+add_result("logistic_enrollment", "or_enrollment_reported_per_doubling", round(or_rep_log2, 3),
+           sprintf("OR per doubling=%.3f (95%% CI %.3f-%.3f), %s",
+                   or_rep_log2, or_rep_log2_ci[1], or_rep_log2_ci[2],
+                   format_p(coef_enrol_rep_log2["log2(Enrollment)", "Pr(>|z|)"])))
+
 # Enrollment decile plot
 merged_trials_enrolment_non_na <- merged_trials_enrolment %>%
   filter(!is.na(Enrollment)) %>%
@@ -506,6 +563,169 @@ write.csv(
   "./out/figures/2c_completion_year_scatter_data.csv", row.names = FALSE
 )
 
+# ===== 6b. EXPLORATORY MULTIVARIABLE MODEL (reported outcome) =====
+# Every logistic model above is univariable. Each glm() call has one predictor,
+# either log(Enrollment), log2(Enrollment) or completion_year, and no covariates.
+# The model below is exploratory. It does not replace those results and is not
+# adjusted for multiplicity.
+
+cat("\n===== EXPLORATORY MULTIVARIABLE MODEL (reported outcome) =====\n")
+
+df_multivariable <- merged_trials %>%
+  mutate(lead_sponsor_group = case_when(
+    lead_sponsor_type %in% c("NIH", "FED") ~ "U.S. Federal Agency/NIH",
+    lead_sponsor_type == "INDUSTRY" ~ "Industry",
+    TRUE ~ "Other (Universities, Organizations, Networks, Non-U.S. Governmental Agencies, Individuals)"
+  ),
+  # Year in periods, not linear. Reporting rises, flattens, then falls, so a
+  # straight line does not fit it (p<0.001 against these periods). Bins as in
+  # Figure 5.
+  completion_period = cut(completion_year,
+                          breaks = c(-Inf, 2005, 2010, 2015, Inf),
+                          labels = c("<=2005", "2006-2010", "2011-2015", ">2015")))
+
+n_total_mv <- nrow(df_multivariable)
+n_missing_phases <- df_multivariable %>% filter(is.na(Phases) | Phases == "") %>% nrow()
+n_missing_enrollment <- df_multivariable %>% filter(is.na(Enrollment) | Enrollment == 0) %>% nrow()
+n_missing_sponsor <- df_multivariable %>% filter(is.na(lead_sponsor_type) | lead_sponsor_type == "") %>% nrow()
+n_missing_year <- df_multivariable %>% filter(is.na(completion_year)) %>% nrow()
+
+cat(sprintf("N total: %s\n", format(n_total_mv, big.mark = ",")))
+cat(sprintf("Missing Phases: %s/%s (%.1f%%)\n", format(n_missing_phases, big.mark = ","),
+            format(n_total_mv, big.mark = ","), n_missing_phases * 100 / n_total_mv))
+cat(sprintf("Missing Enrollment: %s/%s (%.1f%%)\n", format(n_missing_enrollment, big.mark = ","),
+            format(n_total_mv, big.mark = ","), n_missing_enrollment * 100 / n_total_mv))
+cat(sprintf("Missing lead sponsor type: %s/%s (%.1f%%)\n", format(n_missing_sponsor, big.mark = ","),
+            format(n_total_mv, big.mark = ","), n_missing_sponsor * 100 / n_total_mv))
+cat(sprintf("Missing completion year: %s/%s (%.1f%%)\n", format(n_missing_year, big.mark = ","),
+            format(n_total_mv, big.mark = ","), n_missing_year * 100 / n_total_mv))
+
+add_result("multivariable_exploratory", "n_total", n_total_mv, format(n_total_mv, big.mark = ","))
+add_result("multivariable_exploratory", "pct_missing_phases",
+           round(n_missing_phases * 100 / n_total_mv, 1),
+           sprintf("%s/%s (%.1f%%)", format(n_missing_phases, big.mark = ","),
+                   format(n_total_mv, big.mark = ","), n_missing_phases * 100 / n_total_mv))
+add_result("multivariable_exploratory", "pct_missing_enrollment",
+           round(n_missing_enrollment * 100 / n_total_mv, 1),
+           sprintf("%s/%s (%.1f%%)", format(n_missing_enrollment, big.mark = ","),
+                   format(n_total_mv, big.mark = ","), n_missing_enrollment * 100 / n_total_mv))
+add_result("multivariable_exploratory", "pct_missing_lead_sponsor_type",
+           round(n_missing_sponsor * 100 / n_total_mv, 1),
+           sprintf("%s/%s (%.1f%%)", format(n_missing_sponsor, big.mark = ","),
+                   format(n_total_mv, big.mark = ","), n_missing_sponsor * 100 / n_total_mv))
+add_result("multivariable_exploratory", "pct_missing_completion_year",
+           round(n_missing_year * 100 / n_total_mv, 1),
+           sprintf("%s/%s (%.1f%%)", format(n_missing_year, big.mark = ","),
+                   format(n_total_mv, big.mark = ","), n_missing_year * 100 / n_total_mv))
+
+# Handling: complete-case analysis (glm's default na.action = na.omit would do
+# this silently; we filter explicitly first so we can report the resulting N
+# and flag how much of the heavy Phases missingness drives the case loss).
+df_multivariable_complete <- df_multivariable %>%
+  filter(!is.na(Enrollment) & Enrollment != 0,
+         !is.na(Phases) & Phases != "",
+         !is.na(lead_sponsor_group),
+         !is.na(completion_year))
+
+n_complete_mv <- nrow(df_multivariable_complete)
+cat(sprintf("Complete cases used in model: %s/%s (%.1f%%)\n",
+            format(n_complete_mv, big.mark = ","), format(n_total_mv, big.mark = ","),
+            n_complete_mv * 100 / n_total_mv))
+add_result("multivariable_exploratory", "n_complete_case", n_complete_mv,
+           sprintf("%s/%s (%.1f%%), complete-case analysis; Phases missingness is the main driver of exclusion",
+                   format(n_complete_mv, big.mark = ","), format(n_total_mv, big.mark = ","),
+                   n_complete_mv * 100 / n_total_mv))
+
+model_multivariable_exploratory <- glm(
+  tool_or_summary ~ log(Enrollment) + Phases + lead_sponsor_group + completion_period,
+  data = df_multivariable_complete, family = binomial()
+)
+
+# Unadjusted, same rows. Comparing against the full-sample OR would confuse
+# adjustment with the smaller sample.
+model_unadjusted_complete_case <- glm(
+  tool_or_summary ~ log(Enrollment),
+  data = df_multivariable_complete, family = binomial()
+)
+coef_un_cc <- summary(model_unadjusted_complete_case)$coefficients
+ci_un_cc <- confint(model_unadjusted_complete_case)
+or_un_cc <- exp(coef_un_cc["log(Enrollment)", "Estimate"])
+ci_un_cc_e <- exp(ci_un_cc["log(Enrollment)", ])
+cat(sprintf("Unadjusted enrolment OR in same complete cases: OR=%.3f (95%% CI %.3f-%.3f)\n",
+            or_un_cc, ci_un_cc_e[1], ci_un_cc_e[2]))
+add_result("multivariable_exploratory", "or_log_enrollment_unadjusted_complete_case",
+           round(or_un_cc, 3),
+           sprintf("OR=%.3f (95%% CI %.3f-%.3f) [EXPLORATORY, unadjusted, same complete cases]",
+                   or_un_cc, ci_un_cc_e[1], ci_un_cc_e[2]))
+
+summary(model_multivariable_exploratory)
+
+coef_mv <- summary(model_multivariable_exploratory)$coefficients
+ci_mv <- confint(model_multivariable_exploratory)
+
+for (term in rownames(coef_mv)) {
+  if (term == "(Intercept)") next
+  or_term <- exp(coef_mv[term, "Estimate"])
+  ci_term <- exp(ci_mv[term, ])
+  p_term <- coef_mv[term, "Pr(>|z|)"]
+  key <- gsub("[^A-Za-z0-9]+", "_", term)
+  cat(sprintf("  %s: OR=%.3f (95%% CI %.3f-%.3f), %s\n", term, or_term, ci_term[1], ci_term[2], format_p(p_term)))
+  add_result("multivariable_exploratory", paste0("or_", key), round(or_term, 3),
+             sprintf("OR=%.3f (95%% CI %.3f-%.3f), %s [EXPLORATORY]",
+                     or_term, ci_term[1], ci_term[2], format_p(p_term)))
+}
+
+# ===== 6c. APPROXIMATE SENSITIVITY CHECK: COMPLETION-DATE LOWER BOUND =====
+# Doing this properly means re-filtering the sample from the raw
+# ClinicalTrials.gov export at the sampling stage. That export is about 1.4 GB
+# and is not in this repo. finalSamplePatched.rda keeps completion_year, so
+# instead we split the existing sample at 2017 and compare reporting
+# proportions. This is not the same as resampling with a 2017 lower bound. It
+# only shows whether the post-2017 part of the current sample looks different
+# from the pre-2017 part.
+
+cat("\n===== APPROXIMATE SENSITIVITY CHECK: completion year >=2017 vs <2017 (within existing sample) =====\n")
+
+df_year_sensitivity <- merged_trials %>%
+  filter(!is.na(completion_year)) %>%
+  mutate(year_group = ifelse(completion_year >= 2017, ">=2017", "<2017"))
+
+n_ge2017 <- sum(df_year_sensitivity$year_group == ">=2017")
+n_lt2017 <- sum(df_year_sensitivity$year_group == "<2017")
+n_reported_ge2017 <- sum(df_year_sensitivity$year_group == ">=2017" & df_year_sensitivity$tool_or_summary)
+n_reported_lt2017 <- sum(df_year_sensitivity$year_group == "<2017" & df_year_sensitivity$tool_or_summary)
+pct_reported_ge2017 <- round(n_reported_ge2017 * 100 / n_ge2017, 1)
+pct_reported_lt2017 <- round(n_reported_lt2017 * 100 / n_lt2017, 1)
+
+contingency_year_sensitivity <- table(df_year_sensitivity$year_group, df_year_sensitivity$tool_or_summary)
+contingency_year_sensitivity <- contingency_year_sensitivity[c(">=2017", "<2017"), ]
+year_sensitivity_test <- chisq.test(contingency_year_sensitivity)
+prop_test_year_sensitivity <- prop.test(contingency_year_sensitivity[, c("TRUE", "FALSE")])
+diff_year_sensitivity <- round(pct_reported_ge2017 - pct_reported_lt2017, 1)
+ci_diff_year_sensitivity <- round(prop_test_year_sensitivity$conf.int * 100, 1)
+
+cat(sprintf(">=2017: %s/%s reported (%.1f%%)\n", format(n_reported_ge2017, big.mark = ","),
+            format(n_ge2017, big.mark = ","), pct_reported_ge2017))
+cat(sprintf("<2017:  %s/%s reported (%.1f%%)\n", format(n_reported_lt2017, big.mark = ","),
+            format(n_lt2017, big.mark = ","), pct_reported_lt2017))
+cat(sprintf("Difference: %.1f%% (95%% CI %.1f to %.1f%%), %s\n",
+            diff_year_sensitivity, ci_diff_year_sensitivity[1], ci_diff_year_sensitivity[2],
+            format_p(year_sensitivity_test$p.value)))
+
+add_result("sensitivity_completion_year", "n_ge2017", n_ge2017, format(n_ge2017, big.mark = ","))
+add_result("sensitivity_completion_year", "n_lt2017", n_lt2017, format(n_lt2017, big.mark = ","))
+add_result("sensitivity_completion_year", "pct_reported_ge2017", pct_reported_ge2017,
+           sprintf("%s/%s (%.1f%%)", format(n_reported_ge2017, big.mark = ","),
+                   format(n_ge2017, big.mark = ","), pct_reported_ge2017))
+add_result("sensitivity_completion_year", "pct_reported_lt2017", pct_reported_lt2017,
+           sprintf("%s/%s (%.1f%%)", format(n_reported_lt2017, big.mark = ","),
+                   format(n_lt2017, big.mark = ","), pct_reported_lt2017))
+add_result("sensitivity_completion_year", "diff_ge2017_vs_lt2017", diff_year_sensitivity,
+           sprintf("%.1f%% vs %.1f%%, diff=%.1f%% (95%% CI %.1f to %.1f%%), %s [APPROXIMATE, within existing sample only]",
+                   pct_reported_ge2017, pct_reported_lt2017, diff_year_sensitivity,
+                   ci_diff_year_sensitivity[1], ci_diff_year_sensitivity[2],
+                   format_p(year_sensitivity_test$p.value)))
+
 # ===== 7. CHI-SQUARED: REPORTED RESULTS (tool_or_summary) =====
 
 # Helper function for summary tables
@@ -604,6 +824,10 @@ add_table3_rows <- function(summary_tbl, category_name, p_val,
                        ifelse(reported_p_val < 0.001, "<0.001", sprintf("%.3f", reported_p_val)), ""),
       p_value_summary_result = ifelse(i == 1 & !is.null(summary_result_p_val),
                        ifelse(summary_result_p_val < 0.001, "<0.001", sprintf("%.3f", summary_result_p_val)), ""),
+      # p_val is the published-results chi-square. It was already passed in at
+      # every call site but never stored.
+      p_value_published = ifelse(i == 1 & !is.null(p_val),
+                       ifelse(p_val < 0.001, "<0.001", sprintf("%.3f", p_val)), ""),
       stringsAsFactors = FALSE
     )
   }
@@ -746,6 +970,17 @@ add_result("posthoc", "p_industry_vs_non_industry", lead_sponsor_test$p.value,
            ifelse(lead_sponsor_test$p.value < 0.001, "p<0.001",
                   sprintf("p=%.3f", lead_sponsor_test$p.value)))
 
+# 95% CI for the difference in reporting proportion (Industry - Non-Industry)
+prop_test_lead_sponsor <- prop.test(contingency_lead_sponsor[, c("TRUE", "FALSE")])
+diff_industry <- round(pct_industry - pct_non_industry, 1)
+ci_diff_industry <- round(prop_test_lead_sponsor$conf.int * 100, 1)
+add_result("posthoc", "diff_industry_vs_non_industry", diff_industry,
+           sprintf("%s%% vs %s%%, diff=%.1f%% (95%% CI %.1f to %.1f%%), %s",
+                   pct_industry, pct_non_industry, diff_industry,
+                   ci_diff_industry[1], ci_diff_industry[2],
+                   ifelse(lead_sponsor_test$p.value < 0.001, "p<0.001",
+                          sprintf("p=%.3f", lead_sponsor_test$p.value))))
+
 # --- Male vs Other Sex ---
 df_sex_posthoc <- merged_trials %>%
   filter(!is.na(Sex) & Sex != "") %>%
@@ -767,6 +1002,17 @@ add_result("posthoc", "pct_reported_other_sex", pct_other_sex, paste0(pct_other_
 add_result("posthoc", "p_male_vs_other", sex_test$p.value,
            ifelse(sex_test$p.value < 0.001, "p<0.001",
                   sprintf("p=%.3f", sex_test$p.value)))
+
+# 95% CI for the difference in reporting proportion (Male - Other)
+prop_test_sex <- prop.test(contingency_sex[, c("TRUE", "FALSE")])
+diff_male <- round(pct_male - pct_other_sex, 1)
+ci_diff_male <- round(prop_test_sex$conf.int * 100, 1)
+add_result("posthoc", "diff_male_vs_other", diff_male,
+           sprintf("%s%% vs %s%%, diff=%.1f%% (95%% CI %.1f to %.1f%%), %s",
+                   pct_male, pct_other_sex, diff_male,
+                   ci_diff_male[1], ci_diff_male[2],
+                   ifelse(sex_test$p.value < 0.001, "p<0.001",
+                          sprintf("p=%.3f", sex_test$p.value))))
 
 # --- Early Phase vs Later Phase ---
 early_phases_list <- c("EARLY_PHASE1", "PHASE1")
@@ -792,6 +1038,17 @@ add_result("posthoc", "p_early_vs_later_phase", phase_test$p.value,
            ifelse(phase_test$p.value < 0.001, "p<0.001",
                   sprintf("p=%.3f", phase_test$p.value)))
 
+# 95% CI for the difference in reporting proportion (Early Phase - Later Phase)
+prop_test_phase <- prop.test(contingency_phase[, c("TRUE", "FALSE")])
+diff_phase <- round(pct_early - pct_later, 1)
+ci_diff_phase <- round(prop_test_phase$conf.int * 100, 1)
+add_result("posthoc", "diff_early_vs_later_phase", diff_phase,
+           sprintf("%s%% vs %s%%, diff=%.1f%% (95%% CI %.1f to %.1f%%), %s",
+                   pct_early, pct_later, diff_phase,
+                   ci_diff_phase[1], ci_diff_phase[2],
+                   ifelse(phase_test$p.value < 0.001, "p<0.001",
+                          sprintf("p=%.3f", phase_test$p.value))))
+
 # ===== 9. EXPORT =====
 
 # Key-value summary
@@ -813,7 +1070,7 @@ cat("Exported Table 4 with", nrow(table4_df), "rows to ./out/2c_table4_strategie
 library(flextable)
 library(officer)
 
-# Table 3: Subgroup analyses — build formatted 2-column-style table
+# Table 3: Subgroup analyses, build formatted 2-column-style table
 # Level renaming maps
 t3_level_map <- c(
   "COMPLETED" = "Completed", "TERMINATED" = "Terminated",
@@ -904,6 +1161,141 @@ doc3 <- read_docx() %>%
 
 print(doc3, target = "./out/tables/2c_table3_subgroups.docx")
 cat("Exported Table 3 Word file to ./out/tables/2c_table3_subgroups.docx\n")
+
+# --- Table 3, published-results significance ---
+# The table above shows the chi-square p-value from REPORTED results
+# (tool_or_summary). Below: (a) a REPLACE version with the same single "p"
+# column but sourced from the PUBLISHED-results chi-square (tool_results)
+# instead, and (b) a PARALLEL version showing both p-values side by side.
+
+process_t3_category_generic <- function(cat_name, header_label, level_order, p_col) {
+  rows <- list()
+  add_row <- function(subgroup, reported, published, summary_res, p_val, is_header = FALSE) {
+    rows[[length(rows) + 1]] <<- data.frame(
+      Subgroup = subgroup, Reported = reported, Published = published,
+      Summary = summary_res, p = p_val, is_header = is_header, stringsAsFactors = FALSE)
+  }
+  add_row(header_label, "", "", "", "", TRUE)
+  cat_data <- table3_df %>% filter(subgroup_category == cat_name)
+  cat_data <- cat_data %>% mutate(level_fmt = ifelse(
+    subgroup_level %in% names(t3_level_map), t3_level_map[subgroup_level],
+    ifelse(subgroup_level == "" | is.na(subgroup_level), "Missing", subgroup_level)))
+  if (!is.null(level_order)) {
+    cat_data <- cat_data %>%
+      mutate(level_fmt = factor(level_fmt, levels = level_order)) %>%
+      arrange(level_fmt) %>% mutate(level_fmt = as.character(level_fmt))
+  }
+  p_val <- cat_data[[p_col]][cat_data[[p_col]] != ""]
+  p_val <- if (length(p_val) > 0) p_val[1] else ""
+  for (i in seq_len(nrow(cat_data))) {
+    add_row(cat_data$level_fmt[i], cat_data$summary_reported[i], cat_data$summary_published[i],
+            cat_data$summary_summary_result[i], ifelse(i == 1, p_val, ""))
+  }
+  do.call(rbind, rows)
+}
+
+build_t3_docx <- function(p_col, title, out_path) {
+  parts <- list(
+    process_t3_category_generic("Study status", "Study status", NULL, p_col),
+    process_t3_category_generic("Phase", "Phase", phase_order, p_col),
+    process_t3_category_generic("Lead Sponsor Type", "Lead Sponsor Type", sponsor_order, p_col),
+    process_t3_category_generic("Participant sex", "Participant Sex", sex_order, p_col)
+  )
+  t3_data <- do.call(rbind, parts)
+  header_idx <- which(t3_data$is_header)
+  ft_data <- t3_data %>% select(Subgroup, `Trials with reported results` = Reported,
+                                 `Trials with published results` = Published,
+                                 `Trials with summary results` = Summary, p)
+  ft <- flextable(ft_data) %>%
+    font(fontname = "Times New Roman", part = "all") %>%
+    bold(i = header_idx, j = 1) %>%
+    align(align = "left", part = "all") %>%
+    align(j = 2:5, align = "center", part = "all") %>%
+    fontsize(size = 9, part = "all") %>%
+    set_table_properties(layout = "autofit", width = 1)
+  for (r in header_idx) {
+    for (col in 2:5) ft <- compose(ft, i = r, j = col, value = as_paragraph(""))
+  }
+  doc <- read_docx() %>%
+    body_add_fpar(fpar(ftext(title, fp_text(font.family = "Times New Roman", bold = TRUE, font.size = 12)))) %>%
+    body_add_par("", style = "Normal") %>%
+    body_add_flextable(ft)
+  print(doc, target = out_path)
+}
+
+# (a) Replace version: single "p" column, sourced from published-results chi-square
+build_t3_docx(
+  "p_value_published",
+  "Table 3 (published-results version). Subgroup analyses for reported, published, and summary results.",
+  "./out/tables/2c_table3_subgroups_published_replace.docx"
+)
+cat("Exported Table 3 (published-results replace version) to ./out/tables/2c_table3_subgroups_published_replace.docx\n")
+
+# (b) Parallel-column version: both reported- and published-results p-values shown
+process_t3_category_parallel <- function(cat_name, header_label, level_order) {
+  rows <- list()
+  add_row <- function(subgroup, reported, published, summary_res, p_reported, p_published, is_header = FALSE) {
+    rows[[length(rows) + 1]] <<- data.frame(
+      Subgroup = subgroup, Reported = reported, Published = published,
+      Summary = summary_res, p_reported = p_reported, p_published = p_published,
+      is_header = is_header, stringsAsFactors = FALSE)
+  }
+  add_row(header_label, "", "", "", "", "", TRUE)
+  cat_data <- table3_df %>% filter(subgroup_category == cat_name)
+  cat_data <- cat_data %>% mutate(level_fmt = ifelse(
+    subgroup_level %in% names(t3_level_map), t3_level_map[subgroup_level],
+    ifelse(subgroup_level == "" | is.na(subgroup_level), "Missing", subgroup_level)))
+  if (!is.null(level_order)) {
+    cat_data <- cat_data %>%
+      mutate(level_fmt = factor(level_fmt, levels = level_order)) %>%
+      arrange(level_fmt) %>% mutate(level_fmt = as.character(level_fmt))
+  }
+  p_rep <- cat_data$p_value[cat_data$p_value != ""]
+  p_rep <- if (length(p_rep) > 0) p_rep[1] else ""
+  p_pub <- cat_data$p_value_published[cat_data$p_value_published != ""]
+  p_pub <- if (length(p_pub) > 0) p_pub[1] else ""
+  for (i in seq_len(nrow(cat_data))) {
+    add_row(cat_data$level_fmt[i], cat_data$summary_reported[i], cat_data$summary_published[i],
+            cat_data$summary_summary_result[i],
+            ifelse(i == 1, p_rep, ""), ifelse(i == 1, p_pub, ""))
+  }
+  do.call(rbind, rows)
+}
+
+parts_parallel <- list(
+  process_t3_category_parallel("Study status", "Study status", NULL),
+  process_t3_category_parallel("Phase", "Phase", phase_order),
+  process_t3_category_parallel("Lead Sponsor Type", "Lead Sponsor Type", sponsor_order),
+  process_t3_category_parallel("Participant sex", "Participant Sex", sex_order)
+)
+t3_parallel_data <- do.call(rbind, parts_parallel)
+header_idx_parallel <- which(t3_parallel_data$is_header)
+ft_parallel_data <- t3_parallel_data %>%
+  select(Subgroup, `Trials with reported results` = Reported,
+         `Trials with published results` = Published,
+         `Trials with summary results` = Summary,
+         `p (reported)` = p_reported, `p (published)` = p_published)
+
+ft_parallel <- flextable(ft_parallel_data) %>%
+  font(fontname = "Times New Roman", part = "all") %>%
+  bold(i = header_idx_parallel, j = 1) %>%
+  align(align = "left", part = "all") %>%
+  align(j = 2:6, align = "center", part = "all") %>%
+  fontsize(size = 9, part = "all") %>%
+  set_table_properties(layout = "autofit", width = 1)
+for (r in header_idx_parallel) {
+  for (col in 2:6) ft_parallel <- compose(ft_parallel, i = r, j = col, value = as_paragraph(""))
+}
+
+doc_parallel <- read_docx() %>%
+  body_add_fpar(fpar(ftext(
+    "Table 3 (parallel-column version). Subgroup analyses for reported, published, and summary results, with chi-square p-values from both reported- and published-results tests.",
+    fp_text(font.family = "Times New Roman", bold = TRUE, font.size = 12)))) %>%
+  body_add_par("", style = "Normal") %>%
+  body_add_flextable(ft_parallel)
+
+print(doc_parallel, target = "./out/tables/2c_table3_subgroups_both_p.docx")
+cat("Exported Table 3 (parallel-column p-values version) to ./out/tables/2c_table3_subgroups_both_p.docx\n")
 
 # Table 4: Search strategy performance
 table4_word <- table4_df %>%

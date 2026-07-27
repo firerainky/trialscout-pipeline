@@ -97,6 +97,7 @@ calc_registry_performance <- function(data, registry_name) {
   fp <- data %>% filter(tool_results & !has_publication) %>% nrow()
   tn <- data %>% filter(!tool_results & !has_publication) %>% nrow()
   fn <- data %>% filter(!tool_results & has_publication) %>% nrow()
+  total <- tp + fp + tn + fn
 
   sens <- if ((tp + fn) > 0) tp / (tp + fn) else NA
   spec <- if ((tn + fp) > 0) tn / (tn + fp) else NA
@@ -105,10 +106,14 @@ calc_registry_performance <- function(data, registry_name) {
   f_score <- if (!is.na(ppv) && !is.na(sens) && (ppv + sens) > 0) 2 / sum(1 / c(ppv, sens)) else NA
 
   suffix <- registry_name
-  add_result("confusion_matrix", paste0("tp_", suffix), tp, format(tp, big.mark = ","))
-  add_result("confusion_matrix", paste0("fp_", suffix), fp, format(fp, big.mark = ","))
-  add_result("confusion_matrix", paste0("tn_", suffix), tn, format(tn, big.mark = ","))
-  add_result("confusion_matrix", paste0("fn_", suffix), fn, format(fn, big.mark = ","))
+  add_result("confusion_matrix", paste0("tp_", suffix), tp,
+             sprintf("%s (%.1f%%)", format(tp, big.mark = ","), tp * 100 / total))
+  add_result("confusion_matrix", paste0("fp_", suffix), fp,
+             sprintf("%s (%.1f%%)", format(fp, big.mark = ","), fp * 100 / total))
+  add_result("confusion_matrix", paste0("tn_", suffix), tn,
+             sprintf("%s (%.1f%%)", format(tn, big.mark = ","), tn * 100 / total))
+  add_result("confusion_matrix", paste0("fn_", suffix), fn,
+             sprintf("%s (%.1f%%)", format(fn, big.mark = ","), fn * 100 / total))
   add_result("confusion_matrix", paste0("sensitivity_", suffix), round(sens * 100, 1),
              paste0(round(sens * 100, 1), "%"))
   add_result("confusion_matrix", paste0("specificity_", suffix), round(spec * 100, 1),
@@ -685,11 +690,12 @@ metric_rows <- data.frame(
 
 for (reg in c("ctgov", "euctr", "drks", "all")) {
   row <- perf_table_df[perf_table_df$registry == reg, ]
+  total <- row$tp + row$fp + row$fn + row$tn
   metric_rows[[registry_labels[reg]]] <- c(
-    format(row$tp, big.mark = ","),
-    format(row$fp, big.mark = ","),
-    format(row$fn, big.mark = ","),
-    format(row$tn, big.mark = ","),
+    sprintf("%s (%.1f%%)", format(row$tp, big.mark = ","), row$tp * 100 / total),
+    sprintf("%s (%.1f%%)", format(row$fp, big.mark = ","), row$fp * 100 / total),
+    sprintf("%s (%.1f%%)", format(row$fn, big.mark = ","), row$fn * 100 / total),
+    sprintf("%s (%.1f%%)", format(row$tn, big.mark = ","), row$tn * 100 / total),
     paste0(round(row$sensitivity * 100, 1), "%"),
     paste0(round(row$specificity * 100, 1), "%"),
     paste0(round(row$ppv * 100, 1), "%"),
