@@ -148,13 +148,8 @@ print(df %>%
         summarise(n = n(), .groups = "drop"))
 
 # ===== 7. CROSS-REGISTRATION ANALYSIS =====
-# In the Nordic dataset, trials registered in both EUCTR and ClinicalTrials.gov
-# have both eudract_id and nct_id populated. The registry column reflects the
-# primary trial ID (main_id) used in the dataset, which determines how the trial
-# is classified in per-registry performance analyses.
-# Note: The Nordic paper (Nilsonne et al. 2025) preferred EUCTR for cross-registered
-# trials, but TrialScout was run against main_id, so registry assignment here reflects
-# which ID was actually used for evaluation.
+# Cross-registered trials are classified by main_id, which is what TrialScout was
+# run against. Nilsonne et al. (2025) preferred EUCTR for these.
 
 # Non-exclusive registry counts (a trial can be counted in both)
 # These match the figures reported in Nilsonne et al. (2025) Table 1

@@ -564,10 +564,7 @@ write.csv(
 )
 
 # ===== 6b. EXPLORATORY MULTIVARIABLE MODEL (reported outcome) =====
-# Every logistic model above is univariable. Each glm() call has one predictor,
-# either log(Enrollment), log2(Enrollment) or completion_year, and no covariates.
-# The model below is exploratory. It does not replace those results and is not
-# adjusted for multiplicity.
+# Exploratory. Every model above is univariable.
 
 cat("\n===== EXPLORATORY MULTIVARIABLE MODEL (reported outcome) =====\n")
 
@@ -577,9 +574,7 @@ df_multivariable <- merged_trials %>%
     lead_sponsor_type == "INDUSTRY" ~ "Industry",
     TRUE ~ "Other (Universities, Organizations, Networks, Non-U.S. Governmental Agencies, Individuals)"
   ),
-  # Year in periods, not linear. Reporting rises, flattens, then falls, so a
-  # straight line does not fit it (p<0.001 against these periods). Bins as in
-  # Figure 5.
+  # Periods, not linear. Reporting rises, flattens, then falls. Bins as Figure 5.
   completion_period = cut(completion_year,
                           breaks = c(-Inf, 2005, 2010, 2015, Inf),
                           labels = c("<=2005", "2006-2010", "2011-2015", ">2015")))
@@ -618,9 +613,7 @@ add_result("multivariable_exploratory", "pct_missing_completion_year",
            sprintf("%s/%s (%.1f%%)", format(n_missing_year, big.mark = ","),
                    format(n_total_mv, big.mark = ","), n_missing_year * 100 / n_total_mv))
 
-# Handling: complete-case analysis (glm's default na.action = na.omit would do
-# this silently; we filter explicitly first so we can report the resulting N
-# and flag how much of the heavy Phases missingness drives the case loss).
+# Filter explicitly rather than let glm drop rows silently, so N is reportable.
 df_multivariable_complete <- df_multivariable %>%
   filter(!is.na(Enrollment) & Enrollment != 0,
          !is.na(Phases) & Phases != "",
@@ -641,8 +634,7 @@ model_multivariable_exploratory <- glm(
   data = df_multivariable_complete, family = binomial()
 )
 
-# Unadjusted, same rows. Comparing against the full-sample OR would confuse
-# adjustment with the smaller sample.
+# Unadjusted, same rows, so the comparison isolates adjustment.
 model_unadjusted_complete_case <- glm(
   tool_or_summary ~ log(Enrollment),
   data = df_multivariable_complete, family = binomial()
@@ -676,13 +668,8 @@ for (term in rownames(coef_mv)) {
 }
 
 # ===== 6c. APPROXIMATE SENSITIVITY CHECK: COMPLETION-DATE LOWER BOUND =====
-# Doing this properly means re-filtering the sample from the raw
-# ClinicalTrials.gov export at the sampling stage. That export is about 1.4 GB
-# and is not in this repo. finalSamplePatched.rda keeps completion_year, so
-# instead we split the existing sample at 2017 and compare reporting
-# proportions. This is not the same as resampling with a 2017 lower bound. It
-# only shows whether the post-2017 part of the current sample looks different
-# from the pre-2017 part.
+# Splits the existing sample at 2017. Not the same as resampling with a 2017
+# lower bound, which needs the 1.4 GB raw export.
 
 cat("\n===== APPROXIMATE SENSITIVITY CHECK: completion year >=2017 vs <2017 (within existing sample) =====\n")
 
@@ -824,8 +811,7 @@ add_table3_rows <- function(summary_tbl, category_name, p_val,
                        ifelse(reported_p_val < 0.001, "<0.001", sprintf("%.3f", reported_p_val)), ""),
       p_value_summary_result = ifelse(i == 1 & !is.null(summary_result_p_val),
                        ifelse(summary_result_p_val < 0.001, "<0.001", sprintf("%.3f", summary_result_p_val)), ""),
-      # p_val is the published-results chi-square. It was already passed in at
-      # every call site but never stored.
+      # Published-results chi-square, passed in everywhere but never stored.
       p_value_published = ifelse(i == 1 & !is.null(p_val),
                        ifelse(p_val < 0.001, "<0.001", sprintf("%.3f", p_val)), ""),
       stringsAsFactors = FALSE
@@ -1050,11 +1036,8 @@ add_result("posthoc", "diff_early_vs_later_phase", diff_phase,
                           sprintf("p=%.3f", phase_test$p.value))))
 
 # --- Same comparisons on published results, plus summary results by sex ---
-# The blocks above use tool_or_summary. Table 3 and the Results text report
-# significance from published results, so the three comparisons are repeated on
-# tool_results. Summary results posting by sex is compared as well.
-# The difference here comes from the unrounded proportions, not from subtracting
-# two rounded percentages as above.
+# Differences here come from unrounded proportions, not from subtracting the
+# rounded percentages as above.
 
 posthoc_2x2 <- function(data, group, outcome, first, second, key, label) {
   tab <- table(data[[group]], data[[outcome]])[c(first, second), ]
@@ -1083,6 +1066,67 @@ posthoc_2x2(df_phase, "Phase_Category", "tool_results",
 cat("\n===== SUMMARY RESULTS POSTING, BY SEX =====\n")
 posthoc_2x2(df_sex_posthoc, "Sex_Category", "has_summary_results", "Male", "Other",
             "diff_male_vs_other_summary_results", "male vs other")
+
+# ===== 8b. THE THREE COMPARISONS ON ALL THREE OUTCOMES =====
+
+# The same three comparisons on all three outcomes. Returns a row instead of
+# writing to `results`, which keeps the key-value output unchanged.
+
+posthoc_row <- function(data, group, outcome, first, second, comparison, outcome_label) {
+  tab <- table(data[[group]], data[[outcome]])[c(first, second), ]
+  test <- chisq.test(tab)
+  pt <- prop.test(tab[, c("TRUE", "FALSE")])
+  n1 <- tab[first, "TRUE"]; tot1 <- sum(tab[first, ])
+  n2 <- tab[second, "TRUE"]; tot2 <- sum(tab[second, ])
+  p1 <- n1 / tot1 * 100
+  p2 <- n2 / tot2 * 100
+  ci <- pt$conf.int * 100
+  data.frame(
+    comparison = comparison, outcome = outcome_label,
+    group_1 = first, n_1 = n1, total_1 = tot1,
+    summary_1 = sprintf("%d/%d (%.1f%%)", n1, tot1, p1),
+    group_2 = second, n_2 = n2, total_2 = tot2,
+    summary_2 = sprintf("%d/%d (%.1f%%)", n2, tot2, p2),
+    diff_pp = round(p1 - p2, 1),
+    ci_low = round(ci[1], 1), ci_high = round(ci[2], 1),
+    ci = sprintf("%.1f to %.1f", ci[1], ci[2]),
+    p_value = format_p(test$p.value),
+    stringsAsFactors = FALSE
+  )
+}
+
+outcome_vars <- c(`Reported results` = "tool_or_summary",
+                  `Published results` = "tool_results",
+                  `Summary results` = "has_summary_results")
+
+comparisons <- list(
+  list(data = df_lead_sponsor, group = "Lead_Sponsor_Category",
+       first = "Industry", second = "Non-Industry",
+       label = "Industry vs non-industry"),
+  list(data = df_sex_posthoc, group = "Sex_Category",
+       first = "Male", second = "Other",
+       label = "Male-only vs all other trials"),
+  list(data = df_phase, group = "Phase_Category",
+       first = "Early Phase", second = "Later Phase",
+       label = "Early phase vs later phase")
+)
+
+appendix_posthoc <- do.call(rbind, lapply(comparisons, function(cmp) {
+  do.call(rbind, lapply(names(outcome_vars), function(lab) {
+    posthoc_row(cmp$data, cmp$group, outcome_vars[[lab]],
+                cmp$first, cmp$second, cmp$label, lab)
+  }))
+}))
+
+cat("\n===== APPENDIX: THREE COMPARISONS ON ALL THREE OUTCOMES =====\n")
+for (i in seq_len(nrow(appendix_posthoc))) {
+  r <- appendix_posthoc[i, ]
+  cat(sprintf("  %-30s %-18s %s vs %s, diff %.1f pp (95%% CI %s), %s\n",
+              r$comparison, r$outcome, r$summary_1, r$summary_2,
+              r$diff_pp, r$ci, r$p_value))
+}
+
+write.csv(appendix_posthoc, "./out/2c_appendix_posthoc_all_outcomes.csv", row.names = FALSE)
 
 # ===== 9. EXPORT =====
 
@@ -1146,7 +1190,7 @@ process_t3_category <- function(cat_name, header_label, level_order = NULL) {
       arrange(level_fmt) %>% mutate(level_fmt = as.character(level_fmt))
   }
 
-  # Get p-value from whichever row has it (survives reordering)
+  # From whichever row holds it, since the rows get reordered.
   p_val <- cat_data$p_value[cat_data$p_value != ""]
   p_val <- if (length(p_val) > 0) p_val[1] else ""
 
@@ -1198,10 +1242,8 @@ print(doc3, target = "./out/tables/2c_table3_subgroups.docx")
 cat("Exported Table 3 Word file to ./out/tables/2c_table3_subgroups.docx\n")
 
 # --- Table 3, published-results significance ---
-# The table above shows the chi-square p-value from REPORTED results
-# (tool_or_summary). Below: (a) a REPLACE version with the same single "p"
-# column but sourced from the PUBLISHED-results chi-square (tool_results)
-# instead, and (b) a PARALLEL version showing both p-values side by side.
+# The table above uses reported results. Below, (a) the same single p column
+# from published results, (b) both p-values side by side.
 
 process_t3_category_generic <- function(cat_name, header_label, level_order, p_col) {
   rows <- list()
