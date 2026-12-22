@@ -1,0 +1,30 @@
+{
+  "processedAt": "2026-09-27T14:03:12.000Z",
+  "trial": {
+    "source": "csv",
+    "trialId": "ChiCTR-ONC-99000001",
+    "nctId": "ChiCTR-ONC-99000001",
+    "registryType": "chictr",
+    "registryName": "ChiCTR",
+    "briefTitle": "Synthetic study of reminder cards",
+    "officialTitle": "Synthetic study of reminder cards",
+    "csvFields": {
+      "Trial ID": "DEMO01",
+      "Registry ID(s)": "ChiCTR-ONC-99000001",
+      "Registered primary outcome(s)": "Task completion; Response time; Recall score; Daily activity"
+    }
+  },
+  "publications": [
+    {
+      "doi": "10.1000/demo-one",
+      "pmid": "99000001",
+      "abstract": "In this fictional trial, participants using cards completed more tasks than controls.",
+      "publicationDate": "2017-08-03",
+      "title": "Reminder cards and task completion in a simulated study",
+      "authors": "Alex Example, Sam Sample",
+      "sources": [
+        "pubmed_gpt_v2_live_cached"
+      ]
+    }
+  ]
+}

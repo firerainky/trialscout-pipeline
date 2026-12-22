@@ -1,0 +1,10 @@
+[provider]
+base_url = "https://api.example.com"
+chat_completions_path = "/v1/chat/completions"
+model = "replace-with-model-name"
+api_key_env = "TRIAL_PIPELINE_API_KEY"
+timeout_seconds = 180
+temperature = 0
+max_output_tokens = 8192
+output_token_parameter = "max_tokens"
+response_format_mode = "json_schema"

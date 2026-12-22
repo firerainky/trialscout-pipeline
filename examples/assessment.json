@@ -1,0 +1,98 @@
+{
+  "dimensions": [
+    {
+      "dimension": "PRIMARY_OUTCOMES",
+      "verdict": "DISCREPANCY",
+      "rationale": "The registration names four primary outcomes. The paper retains only task completion.",
+      "registration_evidence": [
+        {
+          "quote": "Task completion",
+          "location": "Primary outcome 1"
+        },
+        {
+          "quote": "Response time",
+          "location": "Primary outcome 2"
+        },
+        {
+          "quote": "Recall score",
+          "location": "Primary outcome 3"
+        },
+        {
+          "quote": "Daily activity",
+          "location": "Primary outcome 4"
+        }
+      ],
+      "publication_evidence": [
+        {
+          "quote": "The only primary outcome was task completion.",
+          "location": "Page 1"
+        }
+      ]
+    },
+    {
+      "dimension": "SECONDARY_OUTCOMES",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "rationale": "No secondary outcome list is available for comparison.",
+      "registration_evidence": [],
+      "publication_evidence": [
+        {
+          "quote": "Secondary outcomes and adverse events were not described.",
+          "location": "Page 1"
+        }
+      ]
+    },
+    {
+      "dimension": "OUTCOME_DEFINITION",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "rationale": "The paper defines completion, but the registration only names the endpoint.",
+      "registration_evidence": [
+        {
+          "quote": "Task completion",
+          "location": "Registered primary outcomes"
+        }
+      ],
+      "publication_evidence": [
+        {
+          "quote": "Task completion meant finishing all five tasks.",
+          "location": "Page 1"
+        }
+      ]
+    },
+    {
+      "dimension": "MEASUREMENT_METHOD",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "rationale": "The registration does not specify a measurement tool.",
+      "registration_evidence": [],
+      "publication_evidence": [
+        {
+          "quote": "Observers used a checklist on day 7.",
+          "location": "Page 1"
+        }
+      ]
+    },
+    {
+      "dimension": "TIMEFRAME",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "rationale": "There is no registered assessment date to compare with day 7.",
+      "registration_evidence": [],
+      "publication_evidence": [
+        {
+          "quote": "Observers used a checklist on day 7.",
+          "location": "Page 1"
+        }
+      ]
+    },
+    {
+      "dimension": "HARMS_SAFETY",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "rationale": "No safety assessment is available in either source.",
+      "registration_evidence": [],
+      "publication_evidence": [
+        {
+          "quote": "Secondary outcomes and adverse events were not described.",
+          "location": "Page 1"
+        }
+      ]
+    }
+  ]
+}

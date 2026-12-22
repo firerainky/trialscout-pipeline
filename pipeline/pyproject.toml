@@ -1,0 +1,31 @@
+[project]
+name = "trial-pipeline"
+version = "0.1.0"
+description = "Review and compare clinical trial registrations with publications"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12.13"
+dependencies = [
+    "pydantic>=2,<3",
+    "pypdf>=6,<7",
+]
+
+[project.scripts]
+trial-pipeline = "trial_pipeline.cli:entrypoint"
+
+[build-system]
+requires = ["uv_build>=0.11.29,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore:builtin type .* has no __module__ attribute:DeprecationWarning",
+]
+
+[dependency-groups]
+demo = ["reportlab>=4,<5"]
+dev = [
+    {include-group = "demo"},
+    "pytest>=9,<10",
+    "ruff>=0.12,<1",
+]

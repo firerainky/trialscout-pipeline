@@ -1,0 +1,3 @@
+Trial ID,Registry ID(s),Registry,Title,Intervention,Comparator,"Planned sample size, n",Registered primary outcome(s)
+DEMO01,ChiCTR-ONC-99000001,ChiCTR,Synthetic study of reminder cards,Printed reminder,No reminder,40,Task completion; Response time; Recall score; Daily activity
+DEMO02,NCT99000003,ClinicalTrials.gov,Synthetic study of task timers,Visual timer,No timer,60,Task accuracy

@@ -1,0 +1,11 @@
+[regcheck]
+base_url = "https://regcheck.app"
+api_key_env = "REGCHECK_API_KEY"
+client = "openai"
+parser_choice = "pymupdf"
+reasoning_effort = "low"
+append_previous_output = false
+visibility = "private"
+timeout_seconds = 300
+max_upload_mib = 20
+upload_transport = "curl"
