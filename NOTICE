@@ -1,0 +1,9 @@
+TrialScout Pipeline is an independent edition derived from TrialScout by Love Ahnström,
+originally developed at Karolinska Institutet.
+Upstream source: https://github.com/lahnstrom/trialscout (9bc5fe9)
+Original copyright (c) 2026 Love Ahnstrom. See LICENSE for the MIT terms.
+
+This edition adds a Python review and comparison pipeline and an agent
+workflow. Its fictional examples and illustrative rubric are independent
+of the upstream research datasets. No institutional endorsement is implied.
+Third-party packages remain under their respective licenses.

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+type: software
+title: "TrialScout Pipeline"
+message: "Please cite this software and record the exact version or commit used. Credit the upstream TrialScout project separately when applicable."
+authors:
+  - name: "TrialScout Contributors"
+version: "0.1.0"
+license: MIT
+abstract: "A local workflow for discovering trial publications, reviewing links, extracting PDF text and comparing registered and reported outcomes."
+keywords:
+  - clinical trials
+  - research transparency
+  - evidence synthesis
+references:
+  - type: software
+    title: TrialScout
+    authors:
+      - family-names: Ahnström
+        given-names: Love
+    repository-code: "https://github.com/lahnstrom/trialscout"
