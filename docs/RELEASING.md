@@ -7,7 +7,7 @@ creates a tag, publishes a release or uploads to a package registry.
 
 ## Candidate checklist
 
-1. Use a clean clone with Git, uv, Node.js 22.13+, npm and Make. Review
+1. Use a clean full clone with Git, Gitleaks 8.24.3, uv, Node.js 22.13+, npm and Make. Review
    `git status`, the Git history and the explicit [inventory](../scripts/release-files.txt).
    Reject credentials, real trials, private paths and unpublished materials.
    Check third-party notices, dependency licenses and advisories.
@@ -19,6 +19,7 @@ creates a tag, publishes a release or uploads to a package registry.
 3. Commit reviewed files locally. From the root run:
 
 ```sh
+make audit
 make setup
 make check
 make demo-offline
@@ -36,7 +37,7 @@ are needed. `make release-check` performs the build and verification in a
 fresh temporary directory. `make package-skill` builds only the Skill.
 
 4. Inspect both archives and scan Git history and the unpacked files for
-   secrets using redacted output. Check README links. Test on a clean host.
+   secrets using redacted output. See [known upstream findings](../SECURITY.md#scanning-scope). Check README links. Test on a clean host.
    Verify downloaded files against the separately obtained checksum manifest,
    e.g. `shasum -a 256 -c SHA256SUMS` in the download directory on macOS.
    Hashes detect file changes but do not authenticate the publisher.

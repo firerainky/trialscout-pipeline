@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 type: software
 title: "TrialScout Pipeline"
-message: "Please cite this software and record the exact version or commit used. Credit the upstream TrialScout project separately when applicable."
+message: "Please cite this software and record the exact version or commit used. For the full workflow, cite both this extension and the original TrialScout by Love Ahnström."
 authors:
   - name: "TrialScout Contributors"
 version: "0.1.0"

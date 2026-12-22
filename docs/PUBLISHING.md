@@ -25,7 +25,14 @@ Suggested topics include `clinical-trials`, `evidence-synthesis`,
   person's bibliographic name without their consent.
 - Complete the local release checklist, including license review, a fresh
   history scan and an inspection of both archives. Review which branches and
-  tags will be public. Use only the independent Git history.
+  tags will be public. Preserve the public upstream ancestry through `9bc5fe9`. Never
+  publish private development refs. A full clone includes historical upstream
+  research files. The distribution ZIPs omit those files.
+- Once authorized, create a GitHub fork of the upstream project under the
+  intended account. This local checkout alone does not create a GitHub fork.
+  Check the target owner, compare the fork branch with this checkout, and
+  reconcile new upstream commits before any push. Do not force-push. This
+  checkout has no remote and sets `push.default=nothing` locally.
 - Confirm the security contact, enable private reporting where available,
   and check the CI result for the exact revision. Protect main with the
   successful checks after they have run. Keep repository write permissions

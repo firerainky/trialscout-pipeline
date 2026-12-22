@@ -34,3 +34,14 @@ the entire account. Review its scope before use.
 
 Only submit fictional examples to CI. Review [security guidance](SECURITY.md)
 if a token or research record has already been shared.
+
+## Logs and repository history
+
+Python discovery and retry logs retain the subprocess exit code only. The
+Node CLI uses fixed error categories and HTTP status codes for provider
+failures. Other progress output and workspaces can still contain trial IDs,
+file paths, search terms and evidence. Review them before sharing.
+
+A Git clone includes original public upstream history, including research
+records and historical contact information. Current release ZIPs exclude
+the Git history. Use the ZIPs for a code-only distribution.

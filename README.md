@@ -2,6 +2,10 @@
 
 English · [简体中文](README.zh-CN.md) · [Sample report](examples/report.md)
 
+> Based on [TrialScout](https://github.com/lahnstrom/trialscout), developed by
+> Love Ahnström at Karolinska Institutet. TrialScout Contributors independently
+> maintain this extension. No endorsement by the original author or institution is implied.
+
 TrialScout Pipeline helps researchers find publications linked to a registered clinical
 trial and compare what the investigators planned with what they reported.
 It keeps the candidate list, review decisions, PDF extracts and supporting
@@ -102,9 +106,15 @@ original sources before drawing research conclusions.
 
 ## Credits and license
 
-This independent edition builds on [TrialScout](https://github.com/lahnstrom/trialscout)
-by Love Ahnström at Karolinska Institutet. See [NOTICE](NOTICE) and the
-[MIT license](LICENSE). Upstream research datasets are excluded.
+| Source | Contributions |
+| --- | --- |
+| Love Ahnström · original TrialScout | Node.js engine, ClinicalTrials.gov, legacy EU and DRKS integrations, PubMed and Google Scholar discovery, model screening, prompts, caches and batch processing |
+| TrialScout Contributors · this extension | Changes to the engine, ChiCTR support, separate WHO ICTRP lookup, local corpus search, Python review workflow, PDF extraction, six-dimension comparison, agent Skill, synthetic demo and security checks |
+
+The Git history retains the [upstream base](https://github.com/lahnstrom/trialscout/commit/9bc5fe91d8d7f6597bbc9ae47c120bffc764cdc5)
+and earlier commits, including original research datasets and analyses.
+The current tree and release ZIPs exclude those materials. Use a release ZIP
+if you only need the software. See [NOTICE](NOTICE) and [LICENSE](LICENSE).
 
 ## Contributing, releases and citation
 
@@ -119,6 +129,6 @@ skills directory. Follow the bundled `SKILL.md` for first use. Dependencies
 and credentials are local to each installation.
 
 For research use, cite [this edition](CITATION.cff) with the exact commit or
-release version. Credit the upstream tool separately where relevant. Record
+release version. For the full workflow, cite both the upstream tool and this extension. Record
 the registry retrieval date, search strategies, model identifier, rubric
 version and reviewer procedure so others can interpret the results.

@@ -116,7 +116,9 @@ Target commit `{revision}`
 ## English
 
 Review trial–publication links and compare registered outcomes with published
-evidence. This independent MIT edition builds on Love Ahnström's TrialScout.
+evidence. This independent MIT edition extends Love Ahnström's TrialScout discovery
+engine with a review and comparison pipeline. Git history preserves upstream
+research materials. The release ZIPs exclude them.
 
 - Download `trialscout-{release}-source.zip` and run `make demo` from the
   extracted folder with uv and Make. First use may download dependencies.
@@ -130,7 +132,8 @@ evidence. This independent MIT edition builds on Love Ahnström's TrialScout.
 
 ## 简体中文
 
-本版本基于 Love Ahnström 的 TrialScout 独立维护，采用 MIT 许可证。
+本版本在 Love Ahnström 的 TrialScout 检索引擎上扩展审核与比对流程，采用 MIT 许可证。
+Git 历史保留原版研究资料，发布 ZIP 不包含这些资料。
 可审核试验与论文的关联，并对照注册结局和发表证据。
 
 - 下载并解压 `trialscout-{release}-source.zip`。安装 uv 和 Make 后，在根目录

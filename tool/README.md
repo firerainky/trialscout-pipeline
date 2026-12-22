@@ -47,11 +47,11 @@ automatically.
 
 ### 1. REST API (`src/runner/server.js`)
 
-Interactive API for single-trial lookups.
+Local development only. The API accepts local callers and same-origin requests. It has no authentication.
 
 ```bash
 node src/runner/server.js
-# Starts on http://localhost:3001
+# Starts on http://127.0.0.1:3001
 ```
 
 **Endpoints:**

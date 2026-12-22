@@ -1,9 +1,17 @@
-TrialScout Pipeline is an independent edition derived from TrialScout by Love Ahnström,
-originally developed at Karolinska Institutet.
-Upstream source: https://github.com/lahnstrom/trialscout (9bc5fe9)
-Original copyright (c) 2026 Love Ahnstrom. See LICENSE for the MIT terms.
+TrialScout Pipeline is an independently maintained derivative of TrialScout.
+Original software by Love Ahnström at Karolinska Institutet.
+Copyright (c) 2026 Love Ahnstrom. The original MIT terms are in LICENSE.
+Upstream: https://github.com/lahnstrom/trialscout
+Base commit: 9bc5fe91d8d7f6597bbc9ae47c120bffc764cdc5
 
-This edition adds a Python review and comparison pipeline and an agent
-workflow. Its fictional examples and illustrative rubric are independent
-of the upstream research datasets. No institutional endorsement is implied.
-Third-party packages remain under their respective licenses.
+TrialScout supplied the Node.js registry and publication discovery engine,
+model-based result screening, prompts, caching and batch workflows.
+TrialScout Contributors adapted that code and added registry adapters, local
+corpus search, a Python review and comparison pipeline, PDF text extraction,
+the agent workflow, synthetic demo, security checks and release packaging.
+The contributor label describes this extension. It does not replace the
+original author's credit or imply endorsement by the author or institution.
+
+Upstream commits retain their original authors and historical research files.
+The current distribution excludes the upstream research datasets and analyses.
+Third-party dependencies remain subject to their respective licenses.
