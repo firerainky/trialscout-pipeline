@@ -4,35 +4,14 @@ import { STAGES } from "../utils/constants.js";
 import { saveProgress } from "../utils/progress.js";
 import { detectRegistryType, getRegistryName } from "../../../registry/utils.js";
 
-// Pricing per 1M tokens (Batch tier)
+// DeepSeek peak pricing per 1M tokens. Off-peak charges may be lower.
 const BATCH_PRICING = {
-  "gpt-5.1": { input: 0.625, output: 5.0 },
-  "gpt-5": { input: 0.625, output: 5.0 },
-  "gpt-5-mini": { input: 0.125, output: 1.0 },
-  "gpt-5-nano": { input: 0.025, output: 0.2 },
-  "gpt-5-pro": { input: 7.5, output: 60.0 },
-  "gpt-4.1": { input: 1.0, output: 4.0 },
-  "gpt-4.1-mini": { input: 0.2, output: 0.8 },
-  "gpt-4.1-nano": { input: 0.05, output: 0.2 },
-  "gpt-4o": { input: 1.25, output: 5.0 },
-  "gpt-4o-2024-05-13": { input: 2.5, output: 7.5 },
-  "gpt-4o-mini": { input: 0.075, output: 0.3 },
-  "o1": { input: 7.5, output: 30.0 },
-  "o1-pro": { input: 75.0, output: 300.0 },
-  "o3-pro": { input: 10.0, output: 40.0 },
-  "o3": { input: 1.0, output: 4.0 },
-  "o3-deep-research": { input: 5.0, output: 20.0 },
-  "o4-mini": { input: 0.55, output: 2.2 },
-  "o4-mini-deep-research": { input: 1.0, output: 4.0 },
-  "o3-mini": { input: 0.55, output: 2.2 },
-  "o1-mini": { input: 0.55, output: 2.2 },
-  "computer-use-preview": { input: 1.5, output: 6.0 },
+  "deepseek-flash": { input: 0.3, cachedInput: 0.006, output: 1.2 },
 };
 
 /**
  * Extracts the base model name from a full model string
- * e.g., "gpt-5-mini-2025-08-07" -> "gpt-5-mini"
- * e.g., "gpt-5.1-2025-11-13" -> "gpt-5.1"
+ * Allows dated DeepSeek model identifiers while retaining current aliases.
  */
 function getBaseModel(modelString) {
   if (!modelString) return null;
@@ -83,9 +62,9 @@ function calculateCallCost(usage, modelString) {
   const regularOutputTokens = outputTokens - reasoningTokens;
 
   // Calculate costs by category
-  // Cached tokens are billed at 1/10th of regular input price
   const regularInputCost = (regularInputTokens / 1_000_000) * pricing.input;
-  const cachedInputCost = (cachedTokens / 1_000_000) * pricing.input * 0.1;
+  const cachedInputCost =
+    (cachedTokens / 1_000_000) * pricing.cachedInput;
   const regularOutputCost = (regularOutputTokens / 1_000_000) * pricing.output;
   const reasoningOutputCost = (reasoningTokens / 1_000_000) * pricing.output;
 

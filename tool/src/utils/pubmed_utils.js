@@ -1,8 +1,13 @@
 import convert from "xml-js";
 import { log, retryAsync, rateLimitedPubmedCall } from "./utils.js";
 import ncbi from "node-ncbi";
+import { PUBMED_API_KEY } from "./pubmed_config.js";
 
-const PUBMED_API_KEY = process.env.PUBMED_API_KEY;
+const withPubmedApiKey = (url) => {
+  if (!PUBMED_API_KEY) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}api_key=${encodeURIComponent(PUBMED_API_KEY)}`;
+};
 
 export const abstractListToString = (abstractList) =>
   abstractList
@@ -93,11 +98,13 @@ export const fetchPubmedRefs = async (pmids) => {
     log(`No PMIDs to fetch abstracts for.`);
     return [];
   }
-  const url = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=${pmids.join(
-    ","
-  )}&api_key=${PUBMED_API_KEY}`;
+  const url = withPubmedApiKey(
+    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=${pmids.join(
+      ","
+    )}`
+  );
 
-  log(`Fetching pubmed refs at url: ${url}.`);
+  log(`Fetching ${pmids.length} PubMed reference(s).`);
 
   // Wrap fetch + XML parse in retry logic with rate limiting
   const data = await retryAsync(
@@ -157,7 +164,9 @@ export const citationMatch = async (title) => {
 };
 
 export const convertDoiToPmid = async (doi) => {
-  const url = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${doi}[DOI]&retmode=json&api_key=${PUBMED_API_KEY}`;
+  const url = withPubmedApiKey(
+    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${doi}[DOI]&retmode=json`
+  );
   const res = await fetch(url, {
     method: "GET",
     accept: "application/json",

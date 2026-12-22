@@ -1,12 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import config from "config";
-import OpenAI from "openai";
 import { STAGES } from "../utils/constants.js";
 import { ensureDir } from "../utils/io.js";
 import { saveProgress } from "../utils/progress.js";
-
-const openai = new OpenAI();
 
 export async function stageQueryGenProcess({ options, progress }) {
   // Determine which query versions to process based on configured strategies
@@ -20,24 +17,14 @@ export async function stageQueryGenProcess({ options, progress }) {
 
   // Process V1 results
   if (useV1) {
-    const outputFileIdV1 = progress.batchJobs.queryGenV1?.outputFileId;
-    if (!outputFileIdV1) {
-      console.error("  ✗ No V1 output file ID found");
-      throw new Error("Missing V1 query batch output file ID");
+    const outputFilePathV1 = progress.batchJobs.queryGenV1?.outputFilePath;
+    if (!outputFilePathV1) {
+      console.error("  ✗ No V1 output file path found");
+      throw new Error("Missing V1 query output file path");
     }
 
-    console.log(`\n  [V1] Downloading results from ${outputFileIdV1}...`);
-
-    const fileResponseV1 = await openai.files.content(outputFileIdV1);
-    const fileContentV1 = await fileResponseV1.text();
-
-    const queryOutputPathV1 = path.join(
-      options.batchDir,
-      "query_gen_v1_output.jsonl"
-    );
-    fs.writeFileSync(queryOutputPathV1, fileContentV1);
-
-    console.log(`    ✓ Downloaded to ${queryOutputPathV1}`);
+    console.log(`\n  [V1] Reading results from ${outputFilePathV1}...`);
+    const fileContentV1 = fs.readFileSync(outputFilePathV1, "utf8");
 
     // Process V1 results to global ./batch_results/queries/
     const linesV1 = fileContentV1.trim().split("\n");
@@ -81,24 +68,14 @@ export async function stageQueryGenProcess({ options, progress }) {
 
   // Process V2 results
   if (useV2) {
-    const outputFileIdV2 = progress.batchJobs.queryGenV2?.outputFileId;
-    if (!outputFileIdV2) {
-      console.error("  ✗ No V2 output file ID found");
-      throw new Error("Missing V2 query batch output file ID");
+    const outputFilePathV2 = progress.batchJobs.queryGenV2?.outputFilePath;
+    if (!outputFilePathV2) {
+      console.error("  ✗ No V2 output file path found");
+      throw new Error("Missing V2 query output file path");
     }
 
-    console.log(`\n  [V2] Downloading results from ${outputFileIdV2}...`);
-
-    const fileResponseV2 = await openai.files.content(outputFileIdV2);
-    const fileContentV2 = await fileResponseV2.text();
-
-    const queryOutputPathV2 = path.join(
-      options.batchDir,
-      "query_gen_v2_output.jsonl"
-    );
-    fs.writeFileSync(queryOutputPathV2, fileContentV2);
-
-    console.log(`    ✓ Downloaded to ${queryOutputPathV2}`);
+    console.log(`\n  [V2] Reading results from ${outputFilePathV2}...`);
+    const fileContentV2 = fs.readFileSync(outputFilePathV2, "utf8");
 
     // Process V2 results to global ./batch_results/queries_v2/
     const linesV2 = fileContentV2.trim().split("\n");

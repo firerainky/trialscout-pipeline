@@ -79,7 +79,9 @@ export const getCacheAge = (timestamp) => {
  * @returns {Promise<any>} Cached or fresh result
  */
 export const cacheResultToFile = async (func, cacheKey, cacheType = null) => {
-  const cacheFileName = `./cache/${cacheKey}.json`;
+  // Registry identifiers such as CTRI/2013/08/003896 contain path separators.
+  // Treat every cache key as one filename rather than an unintended directory.
+  const cacheFileName = `./cache/${encodeURIComponent(cacheKey)}.json`;
 
   // Try to read existing cache
   if (fs.existsSync(cacheFileName)) {

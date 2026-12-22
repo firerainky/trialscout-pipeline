@@ -39,4 +39,3 @@ Example Output:
   "confidenceLevel": "high",
   "reason": "The study design, population, intervention, and enrollment numbers closely match between the registration and the publication."
 }
-

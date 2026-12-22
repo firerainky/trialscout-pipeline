@@ -13,4 +13,5 @@ export const PUB_SOURCE = {
   PUBMED_GPT_V2_LIVE_CACHED: "pubmed_gpt_v2_live_cached",
   PUBMED_GPT_V2_BATCH: "pubmed_gpt_v2_batch",
   PUBMED_GPT_V2_BATCH_CACHED: "pubmed_gpt_v2_batch_cached",
+  USER_CORPUS: "user_corpus",
 };

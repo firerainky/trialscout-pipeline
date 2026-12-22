@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import config from "config";
-import { zodTextFormat } from "openai/helpers/zod";
+import { getLlmModel, zodResponseFormat } from "../../../utils/llm.js";
+import { sanitizeRegistrationForLlm } from "../../../utils/registration_privacy.js";
 import { SinglePublicationOutput } from "../../../discovery/results.js";
 import { STAGES } from "../utils/constants.js";
 import { extractTrialId } from "../utils/io.js";
@@ -17,7 +18,7 @@ export async function stageResultGenPreparation({ rows, options, progress }) {
     .readFileSync(config.get("batch.systemPromptResults"))
     .toString();
   const maxTokensResults = config.get("batch.maxTokensResults") || 10000;
-  const modelResults = config.get("batch.modelResults");
+  const modelResults = getLlmModel();
   const reasoningEffort = config.get("batch.reasoningEffortResults");
 
   // Read batch limits from config
@@ -57,8 +58,9 @@ export async function stageResultGenPreparation({ rows, options, progress }) {
     const publicationsWithPmids = publications.filter((pub) => !!pub?.pmid);
 
     for (const pub of publicationsWithPmids) {
-      // Exclude hasResults to avoid biasing ChatGPT
-      const { hasResults, ...cleanedRegistration } = registration;
+      // Exclude hasResults to avoid biasing the model.
+      const { hasResults, ...cleanedRegistration } =
+        sanitizeRegistrationForLlm(registration);
 
       // Build user prompt
       const userPrompt = JSON.stringify({
@@ -88,7 +90,7 @@ export async function stageResultGenPreparation({ rows, options, progress }) {
             { role: "user", content: userPrompt },
           ],
           text: {
-            format: zodTextFormat(
+            format: zodResponseFormat(
               SinglePublicationOutput,
               "single_publication_format"
             ),

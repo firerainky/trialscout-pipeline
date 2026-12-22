@@ -13,5 +13,5 @@ registration_nct_id: “NCTXXXXXXX”
 keywords: [“Keyword 1”, “Keyword 2”, “Keyword 3”, “Keyword 4”],
 investigators: [“<Investigator 1 first name and last name>”, “<Investigator 2 first and last name>”, “<Investigator 3 first and last name>”],
 search_strings: [“Surname1 X[au] AND (<Keyword 1> OR <Keyword 2>)”, “Surname X[au] AND (<Keyword 3> OR <Keyword 4>)”, “Surname2 X[au] AND (<Keyword 1> OR <Keyword 2>)”, “Surname2 X[au] AND (<Keyword 3> OR <Keyword 4>)”, “Surname3 X[au] AND (<Keyword 1> OR <Keyword 2>)”, “Surname3 X[au] AND (<Keyword 3> OR <Keyword 4>)”]
-extra_queries: [“<Your specific query(ies) from step 6>”] 
+extra_queries: [“<Your specific query(ies) from step 6>”]
 }

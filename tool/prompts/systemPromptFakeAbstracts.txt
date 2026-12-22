@@ -9,8 +9,8 @@ Follow these guidelines:
 	3.	Avoid copying exact phrases or numeric results from the original abstract.
 	4.	Write the modified abstract in a professional, scientific tone.
 	5.	Ensure the modified abstract does not accidentally match the original trial registration details.
-    6.  Change the title to something more fitting to the modified abstract.  
-    7.  Retain the original study type (i.e. in the case of randomised controlled trials, the fake abstract should also be of a randomised controlled trial and so on). 
+    6.  Change the title to something more fitting to the modified abstract.
+    7.  Retain the original study type (i.e. in the case of randomised controlled trials, the fake abstract should also be of a randomised controlled trial and so on).
     8.  Try to match the layout of the original abstract. If it is written in one paragraph, write the fake abstract in one paragraph. Likewise if the original abstract has clear Introduction, method, results, conclusion, please include those too.
 
 	Input:
@@ -22,4 +22,3 @@ Clinical Trial Registration:
 
 	Output:
 A JSON object abstract that is scientifically coherent but does not match the given clinical trial. Output should be given as JSON according to the provided schema.
-

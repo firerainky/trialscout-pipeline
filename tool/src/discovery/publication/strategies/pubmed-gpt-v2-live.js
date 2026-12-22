@@ -5,8 +5,13 @@ import {
 } from "../../../utils/utils.js";
 import { cacheResultToFile } from "../../../utils/cache.js";
 import { z } from "zod";
-import { zodTextFormat } from "openai/helpers/zod";
-import OpenAI from "openai";
+import {
+  createStructuredLlmResponse,
+  getLlmCacheNamespace,
+  getLlmModel,
+  getLlmProvider,
+} from "../../../utils/llm.js";
+import { sanitizeRegistrationForLlm } from "../../../utils/registration_privacy.js";
 import fs from "fs";
 import config from "config";
 import ncbi from "node-ncbi";
@@ -31,8 +36,7 @@ export const PubmedGptQueryOutputV2 = z.object({
 });
 
 export const searchPubmedGptQueryV2 = async (registration, overrides = {}) => {
-  log(`Attempting GPT query V2 generation for ${registration.trialId}`);
-  const openai = new OpenAI();
+  log(`Attempting ${getLlmProvider()} query V2 generation for ${registration.trialId}`);
 
   // Load V2 system prompt from config
   let systemPromptV2;
@@ -45,16 +49,18 @@ export const searchPubmedGptQueryV2 = async (registration, overrides = {}) => {
     throw error;
   }
 
-  // Do not want GPT getting confused here
-  const filteredRegistration = { ...registration };
+  // Remove fields that could bias query generation.
+  const filteredRegistration = sanitizeRegistrationForLlm(registration);
   delete filteredRegistration.hasResults;
   delete filteredRegistration.publicationPmid;
 
   const maxTokens = config.get("live.maxTokensQueryV2") || 10000;
-  const modelV2 = overrides.model || config.get("live.modelQueryV2");
+  const modelV2 = overrides.model || getLlmModel();
   const reasoningEffort =
     overrides.reasoning || config.get("live.reasoningEffortQueryV2");
-  const res = await openai.responses.parse({
+  const res = await createStructuredLlmResponse({
+    schema: PubmedGptQueryOutputV2,
+    schemaName: "pubmed_search_format_v2",
     model: modelV2,
     max_output_tokens: maxTokens,
     reasoning: { effort: reasoningEffort },
@@ -68,17 +74,11 @@ export const searchPubmedGptQueryV2 = async (registration, overrides = {}) => {
         content: JSON.stringify(filteredRegistration),
       },
     ],
-    text: {
-      format: zodTextFormat(
-        PubmedGptQueryOutputV2,
-        "pubmed_search_format_v2"
-      ),
-    },
   });
 
-  log(`GPT V2 generated pubmed search string for ${registration?.trialId}`);
+  log(`${getLlmProvider()} V2 generated pubmed search string for ${registration?.trialId}`);
   const tokens = res?.usage?.total_tokens || 0;
-  global.pubmedTokens += tokens;
+  global.pubmedTokens = (global.pubmedTokens || 0) + tokens;
 
   const searchStrings = res.output_parsed.search_strings || [];
   const extra_queries = res.output_parsed.extra_queries || [];
@@ -129,7 +129,7 @@ export const searchPubmedGptQueryV2Cached = async (
   }
   return await cacheResultToFile(
     () => searchPubmedGptQueryV2(registration),
-    `gpt-pubmed-v2-${registration?.trialId}`,
+    `gpt-pubmed-v2-${getLlmCacheNamespace()}-${registration?.trialId}`,
     "gpt_queries_v2"
   );
 };

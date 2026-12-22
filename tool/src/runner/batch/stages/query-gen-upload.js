@@ -1,17 +1,31 @@
 import fs from "node:fs";
 import path from "node:path";
 import config from "config";
-import OpenAI from "openai";
-import { zodTextFormat } from "openai/helpers/zod";
 import {
   PubmedGptQueryOutput,
   PubmedGptQueryOutputV2,
 } from "../../../discovery/publication/index.js";
+import {
+  executeLlmRequests,
+  getLlmModel,
+  getLlmProvider,
+  zodResponseFormat,
+} from "../../../utils/llm.js";
+import { sanitizeRegistrationForLlm } from "../../../utils/registration_privacy.js";
 import { STAGES, BATCH_API_LIMIT } from "../utils/constants.js";
 import { extractTrialId, ensureDir } from "../utils/io.js";
 import { saveProgress } from "../utils/progress.js";
 
-const openai = new OpenAI();
+const executeLocally = async (requests, outputPath) => {
+  const results = await executeLlmRequests(requests, {
+    concurrency: config.get("batch.localConcurrency"),
+  });
+  fs.writeFileSync(
+    outputPath,
+    results.map((result) => JSON.stringify(result)).join("\n")
+  );
+  return results;
+};
 
 export async function stageQueryGenUpload({ rows, options, progress }) {
   // Determine which query versions to generate based on configured strategies
@@ -72,7 +86,7 @@ export async function stageQueryGenUpload({ rows, options, progress }) {
       .toString();
 
     const maxTokensV1 = config.get("batch.maxTokensQueryV1") || 10000;
-    const modelV1 = config.get("batch.modelQueryV1");
+    const modelV1 = getLlmModel();
     const reasoningEffortV1 = config.get("batch.reasoningEffortQueryV1");
     const batchRequestsV1 = validTrials.map(({ trialId, registration }) => ({
       custom_id: trialId,
@@ -84,10 +98,13 @@ export async function stageQueryGenUpload({ rows, options, progress }) {
         reasoning: { effort: reasoningEffortV1 },
         input: [
           { role: "developer", content: systemPromptV1 },
-          { role: "user", content: JSON.stringify(registration) },
+          {
+            role: "user",
+            content: JSON.stringify(sanitizeRegistrationForLlm(registration)),
+          },
         ],
         text: {
-          format: zodTextFormat(
+          format: zodResponseFormat(
             PubmedGptQueryOutput,
             "pubmed_search_format"
           ),
@@ -108,33 +125,25 @@ export async function stageQueryGenUpload({ rows, options, progress }) {
 
     if (batchRequestsV1.length > BATCH_API_LIMIT) {
       throw new Error(
-        `V1 batch size (${batchRequestsV1.length}) exceeds OpenAI Batch API limit (${BATCH_API_LIMIT})`
+        `V1 batch size (${batchRequestsV1.length}) exceeds configured local batch limit (${BATCH_API_LIMIT})`
       );
     }
 
-    console.log(`    → Uploading V1 batch to OpenAI...`);
-
-    const fileV1 = await openai.files.create({
-      file: fs.createReadStream(queryInputPathV1),
-      purpose: "batch",
-    });
-
-    const completionWindow = config.get("batch.completionWindow");
-    const batchV1 = await openai.batches.create({
-      input_file_id: fileV1.id,
-      endpoint: "/v1/responses",
-      completion_window: completionWindow,
-    });
-
+    console.log(`    → Running V1 requests through ${getLlmProvider()}...`);
+    const outputPathV1 = path.join(
+      options.batchDir,
+      "query_gen_v1_output.jsonl"
+    );
+    const resultsV1 = await executeLocally(batchRequestsV1, outputPathV1);
+    const failuresV1 = resultsV1.filter((result) => result.error).length;
     console.log(
-      `    ✓ V1 batch job created: ${batchV1.id} (status: ${batchV1.status})`
+      `    ✓ V1 requests completed (${failuresV1} errors): ${outputPathV1}`
     );
 
     progress.batchJobs.queryGenV1 = {
-      id: batchV1.id,
-      status: batchV1.status,
+      status: "completed",
       createdAt: new Date().toISOString(),
-      inputFileId: fileV1.id,
+      outputFilePath: outputPathV1,
     };
     saveProgress(options.progressFile, progress);
   }
@@ -147,7 +156,7 @@ export async function stageQueryGenUpload({ rows, options, progress }) {
       .toString();
 
     const maxTokensV2 = config.get("batch.maxTokensQueryV2") || 10000;
-    const modelV2 = config.get("batch.modelQueryV2");
+    const modelV2 = getLlmModel();
     const reasoningEffortV2 = config.get("batch.reasoningEffortQueryV2");
     const batchRequestsV2 = validTrials.map(({ trialId, registration }) => ({
       custom_id: trialId,
@@ -159,10 +168,13 @@ export async function stageQueryGenUpload({ rows, options, progress }) {
         reasoning: { effort: reasoningEffortV2 },
         input: [
           { role: "developer", content: systemPromptV2 },
-          { role: "user", content: JSON.stringify(registration) },
+          {
+            role: "user",
+            content: JSON.stringify(sanitizeRegistrationForLlm(registration)),
+          },
         ],
         text: {
-          format: zodTextFormat(
+          format: zodResponseFormat(
             PubmedGptQueryOutputV2,
             "pubmed_search_format_v2"
           ),
@@ -183,37 +195,29 @@ export async function stageQueryGenUpload({ rows, options, progress }) {
 
     if (batchRequestsV2.length > BATCH_API_LIMIT) {
       throw new Error(
-        `V2 batch size (${batchRequestsV2.length}) exceeds OpenAI Batch API limit (${BATCH_API_LIMIT})`
+        `V2 batch size (${batchRequestsV2.length}) exceeds configured local batch limit (${BATCH_API_LIMIT})`
       );
     }
 
-    console.log(`    → Uploading V2 batch to OpenAI...`);
-
-    const fileV2 = await openai.files.create({
-      file: fs.createReadStream(queryInputPathV2),
-      purpose: "batch",
-    });
-
-    const completionWindow = config.get("batch.completionWindow");
-    const batchV2 = await openai.batches.create({
-      input_file_id: fileV2.id,
-      endpoint: "/v1/responses",
-      completion_window: completionWindow,
-    });
-
+    console.log(`    → Running V2 requests through ${getLlmProvider()}...`);
+    const outputPathV2 = path.join(
+      options.batchDir,
+      "query_gen_v2_output.jsonl"
+    );
+    const resultsV2 = await executeLocally(batchRequestsV2, outputPathV2);
+    const failuresV2 = resultsV2.filter((result) => result.error).length;
     console.log(
-      `    ✓ V2 batch job created: ${batchV2.id} (status: ${batchV2.status})`
+      `    ✓ V2 requests completed (${failuresV2} errors): ${outputPathV2}`
     );
 
     progress.batchJobs.queryGenV2 = {
-      id: batchV2.id,
-      status: batchV2.status,
+      status: "completed",
       createdAt: new Date().toISOString(),
-      inputFileId: fileV2.id,
+      outputFilePath: outputPathV2,
     };
     saveProgress(options.progressFile, progress);
   }
 
-  progress.stage = STAGES.QUERY_GEN_POLL;
+  progress.stage = STAGES.QUERY_GEN_PROCESS;
   saveProgress(options.progressFile, progress);
 }

@@ -8,6 +8,7 @@ export const REGISTRY_TYPES = {
   CTGOV: "ctgov",
   EUCTR: "euctr",
   DRKS: "drks",
+  CHCTR: "chctr",
   UNKNOWN: "unknown",
 };
 
@@ -16,6 +17,7 @@ const REGISTRY_PATTERNS = {
   [REGISTRY_TYPES.CTGOV]: /^NCT\d{8}$/i,
   [REGISTRY_TYPES.EUCTR]: /^\d{4}-\d{6}-\d{2}$/,
   [REGISTRY_TYPES.DRKS]: /^DRKS\d{8}$/i,
+  [REGISTRY_TYPES.CHCTR]: /^ChiCTR(?:-[A-Z0-9]+)*-?\d{8,10}$/i,
 };
 
 /**
@@ -41,6 +43,10 @@ export function detectRegistryType(trialId) {
 
   if (REGISTRY_PATTERNS[REGISTRY_TYPES.DRKS].test(normalized)) {
     return REGISTRY_TYPES.DRKS;
+  }
+
+  if (REGISTRY_PATTERNS[REGISTRY_TYPES.CHCTR].test(normalized)) {
+    return REGISTRY_TYPES.CHCTR;
   }
 
   return REGISTRY_TYPES.UNKNOWN;
@@ -88,6 +94,14 @@ export function normalizeTrialId(trialId) {
     return trimmed.toUpperCase();
   }
 
+  if (registryType === REGISTRY_TYPES.CHCTR) {
+    const normalizedPrefix = trimmed.replace(/^chictr/i, "ChiCTR");
+    return normalizedPrefix.replace(
+      /^ChiCTR-([^-]+)-/i,
+      (_, code) => `ChiCTR-${code.toUpperCase()}-`
+    );
+  }
+
   // EUCTR IDs are already numeric, just return trimmed
   return trimmed;
 }
@@ -102,6 +116,7 @@ export function getRegistryName(registryType) {
     [REGISTRY_TYPES.CTGOV]: "ClinicalTrials.gov",
     [REGISTRY_TYPES.EUCTR]: "EU Clinical Trials Register",
     [REGISTRY_TYPES.DRKS]: "German Clinical Trials Register",
+    [REGISTRY_TYPES.CHCTR]: "Chinese Clinical Trial Registry",
     [REGISTRY_TYPES.UNKNOWN]: "Unknown Registry",
   };
 

@@ -5,18 +5,22 @@ import {
   writeResultsLiveCache,
 } from "../utils/server_utils.js";
 import fs from "fs";
-import { zodTextFormat } from "openai/helpers/zod";
 import config from "config";
-import OpenAI from "openai";
 import { z } from "zod";
 import { log } from "../utils/utils.js";
+import {
+  createStructuredLlmResponse,
+  getLlmCacheNamespace,
+  getLlmModel,
+  getLlmProvider,
+} from "../utils/llm.js";
 import path from "path";
 import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Zod schema for GPT response
+// Zod schema for the configured Responses API provider.
 export const SinglePublicationOutput = z.object({
   hasResults: z
     .boolean()
@@ -43,32 +47,42 @@ const systemPromptSingle = fs
   )
   .toString();
 
-const openai = new OpenAI();
-
 /**
  * Main discovery function - uses caching and config-based prompts
  * @param {string} trialId - Trial ID
- * @param {string} pmid - Publication PMID
+ * @param {string} publicationId - Canonical publication identifier (pmid:... or doi:...)
  * @returns {Promise<object>} Results with content, success, and tokens
  */
-export async function resultsDiscovery(trialId, pmid, overrides = {}) {
+export async function resultsDiscovery(trialId, publicationId, overrides = {}) {
+  const canonicalPublicationId = publicationId.includes(":")
+    ? publicationId
+    : `pmid:${publicationId}`;
   const hasOverrides = overrides.model || overrides.reasoning;
 
   if (!hasOverrides) {
-    const cacheHit = fetchResultsLiveCache(trialId, pmid);
+    const cacheHit = fetchResultsLiveCache(
+      trialId,
+      canonicalPublicationId,
+      getLlmCacheNamespace()
+    );
     if (cacheHit) {
       return cacheHit;
     }
   }
 
   const registration = fetchRegistrationLiveCache(trialId);
-  const publication = fetchPublicationLiveCache(pmid);
+  const publication = fetchPublicationLiveCache(canonicalPublicationId);
   const userPrompt = buildUserPrompt(registration, publication);
 
   const results = await promptGpt(userPrompt, overrides);
 
   if (!hasOverrides) {
-    writeResultsLiveCache(trialId, pmid, results);
+    writeResultsLiveCache(
+      trialId,
+      canonicalPublicationId,
+      results,
+      getLlmCacheNamespace()
+    );
   }
 
   return results;
@@ -142,16 +156,19 @@ Abstract: ${abstract.text}
 };
 
 /**
- * Prompt GPT with a single user prompt (uses config-based settings)
+ * Prompt the configured LLM with a single user prompt.
  * @param {string} userPrompt - The user prompt string
  * @returns {Promise<object>} Results with content, success, and tokens
  */
 export const promptGpt = async (userPrompt, overrides = {}) => {
-  const model = overrides.model || config.get("live.modelResults");
+  const model = overrides.model || getLlmModel();
   const reasoningEffort =
     overrides.reasoning || config.get("live.reasoningEffortResults");
-  const response = await openai.responses.create({
+  const response = await createStructuredLlmResponse({
+    schema: SinglePublicationOutput,
+    schemaName: "single_publication_format",
     model,
+    timeoutMs: overrides.timeoutMs,
     max_output_tokens: MAX_TOKENS_PER_QUERY,
     reasoning: { effort: reasoningEffort },
     input: [
@@ -164,16 +181,10 @@ export const promptGpt = async (userPrompt, overrides = {}) => {
         content: userPrompt,
       },
     ],
-    text: {
-      format: zodTextFormat(
-        SinglePublicationOutput,
-        "single_publication_format"
-      ),
-    },
   });
 
   const success = response.output && response.output.length > 0;
-  const parsed = success ? JSON.parse(response.output_text) : null;
+  const parsed = success ? response.output_parsed : null;
 
   return {
     content: parsed,
@@ -183,19 +194,19 @@ export const promptGpt = async (userPrompt, overrides = {}) => {
 };
 
 /**
- * Helper function to log GPT responses to file
+ * Helper function to log model responses to file
  * @param {object} params - Parameters object
  * @param {array} params.responses - Array of responses
  * @param {array} params.publications - Array of publications
  */
 const logGptResToFile = ({ responses, publications }) => {
   const location = `./out/gpt-res-raw/${publications?.[0]?.registration?.trialId}.json`;
-  log(`Writing GPT response to file ${location}`);
+  log(`Writing ${getLlmProvider()} response to file ${location}`);
   fs.writeFileSync(location, JSON.stringify(responses));
 };
 
 /**
- * Prompt GPT individually for each publication (uses alternative prompt from file)
+ * Prompt the configured LLM individually for each publication.
  * Used by detectResults for batch processing
  * @param {array} pubsWithPrompts - Array of publication objects with userPrompt property
  * @returns {Promise<array>} Array of results with gptRes, success, and tokens
@@ -208,13 +219,15 @@ export const promptGptIndividually = async (pubsWithPrompts) => {
   );
 
   log(
-    `Prompting chatGPT with prompt found in ./out/prompts/${registration?.trialId}.txt`
+    `Prompting ${getLlmProvider()} with prompt found in ./out/prompts/${registration?.trialId}.txt`
   );
 
-  const model = config.get("live.modelResults");
+  const model = getLlmModel();
   const reasoningEffort = config.get("live.reasoningEffortResults");
   const requests = pubsWithPrompts.map((pub) =>
-    openai.responses.create({
+    createStructuredLlmResponse({
+      schema: SinglePublicationOutput,
+      schemaName: "single_publication_format",
       model: model,
       reasoning: { effort: reasoningEffort },
       input: [
@@ -227,12 +240,6 @@ export const promptGptIndividually = async (pubsWithPrompts) => {
           content: pub?.userPrompt,
         },
       ],
-      text: {
-        format: zodTextFormat(
-          SinglePublicationOutput,
-          "single_publication_format"
-        ),
-      },
     })
   );
 
@@ -240,7 +247,7 @@ export const promptGptIndividually = async (pubsWithPrompts) => {
 
   const parsed = responses.map((res, i) => {
     const success = res.output && res.output.length > 0;
-    const gptRes = success ? JSON.parse(res.output_text) : null;
+    const gptRes = success ? res.output_parsed : null;
 
     return {
       ...pubsWithPrompts[i],

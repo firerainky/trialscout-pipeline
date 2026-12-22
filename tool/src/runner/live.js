@@ -10,8 +10,21 @@ import { stringify } from "csv-stringify/sync";
 import { registrationDiscovery } from "../discovery/registration.js";
 import { publicationDiscovery } from "../discovery/publication/index.js";
 import { resultsDiscovery } from "../discovery/results.js";
-import { maxDateFilter, minDateFilter } from "../utils/utils.js";
+import {
+  maxDateFilter,
+  minDateFilter,
+  publicationIdentifier,
+} from "../utils/utils.js";
 import { writeRegistrationLiveCache } from "../utils/server_utils.js";
+import {
+  getLlmCacheNamespace,
+  getLlmModel,
+  getLlmProvider,
+} from "../utils/llm.js";
+import {
+  extractTrialIdFromCsvRow,
+  registrationFromCsvRow,
+} from "./csv-registration.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,13 +34,22 @@ function usage() {
   console.log(`Usage: node ${script} --input <file> [options]
 
 Options:
-  --input <file>          CSV file containing trials (must include nct_id column)
+  --input <file>          CSV file containing trials (supports Registry ID(s), nct_id, or trial_id)
+  --registration-source <csv|registry>
+                          Build registration data from each CSV row without registry requests
+                          (default: csv; use registry to restore the original behavior)
   --output-csv <file>     Where to append summary rows (default: <input>_progress.csv)
+  --publications-csv <file>
+                          One row per trial-publication candidate, including portable local PDF paths
   --json-dir <dir>        Directory for per-row JSON payloads (default: <input>_progress_json/)
   --progress <file>       JSON file tracking processed/failed rows (default: <input>_progress.json)
   --delimiter <char>      CSV delimiter for the input file (default: ,)
+  --trial-id <id>         Process only the row with this registry ID
+  --limit <number>        Process at most this many matching, pending rows
   --retry-errors          Re-run rows previously marked as errors
   --validation-run        Enable validation mode with dataset-based date filtering
+  --user-corpus <path>    Add a deduplicated local corpus as a publication-discovery strategy
+  --user-corpus-top-k <n> Maximum local-paper candidates per trial (default: 5)
   --help                  Show this message
 `);
 }
@@ -36,11 +58,17 @@ function parseArgs(argv) {
   const options = {
     input: null,
     outputCsv: null,
+    publicationsCsv: null,
     jsonDir: null,
     progressFile: null,
     delimiter: ",",
     retryErrors: false,
     validationRun: false,
+    registrationSource: "csv",
+    trialId: null,
+    limit: null,
+    userCorpusPath: null,
+    userCorpusTopK: 5,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -52,6 +80,9 @@ function parseArgs(argv) {
       case "--output-csv":
         options.outputCsv = argv[++i];
         break;
+      case "--publications-csv":
+        options.publicationsCsv = argv[++i];
+        break;
       case "--json-dir":
         options.jsonDir = argv[++i];
         break;
@@ -61,11 +92,26 @@ function parseArgs(argv) {
       case "--delimiter":
         options.delimiter = argv[++i];
         break;
+      case "--trial-id":
+        options.trialId = argv[++i]?.trim();
+        break;
+      case "--limit":
+        options.limit = Number.parseInt(argv[++i], 10);
+        break;
       case "--retry-errors":
         options.retryErrors = true;
         break;
       case "--validation-run":
         options.validationRun = true;
+        break;
+      case "--user-corpus":
+        options.userCorpusPath = argv[++i];
+        break;
+      case "--user-corpus-top-k":
+        options.userCorpusTopK = Number.parseInt(argv[++i], 10);
+        break;
+      case "--registration-source":
+        options.registrationSource = argv[++i];
         break;
       case "--help":
         usage();
@@ -84,6 +130,39 @@ function parseArgs(argv) {
     process.exit(1);
   }
 
+  if (!["csv", "registry"].includes(options.registrationSource)) {
+    console.error("--registration-source must be either csv or registry.");
+    usage();
+    process.exit(1);
+  }
+
+  if (options.trialId !== null && !options.trialId) {
+    console.error("--trial-id requires a non-empty registry ID.");
+    process.exit(1);
+  }
+
+  if (
+    options.limit !== null &&
+    (!Number.isInteger(options.limit) || options.limit < 1)
+  ) {
+    console.error("--limit must be a positive integer.");
+    process.exit(1);
+  }
+  if (
+    !Number.isInteger(options.userCorpusTopK) ||
+    options.userCorpusTopK < 1
+  ) {
+    console.error("--user-corpus-top-k must be a positive integer.");
+    process.exit(1);
+  }
+  if (options.userCorpusPath) {
+    options.userCorpusPath = path.resolve(options.userCorpusPath);
+    if (!fs.existsSync(options.userCorpusPath)) {
+      console.error(`--user-corpus does not exist: ${options.userCorpusPath}`);
+      process.exit(1);
+    }
+  }
+
   const resolvedInput = path.resolve(options.input);
   const inputBase = path.basename(resolvedInput, path.extname(resolvedInput));
 
@@ -97,6 +176,10 @@ function parseArgs(argv) {
   const runFolder = path.join(outDir, `live_run_${inputBase}_${timestamp}`);
 
   const defaultOutputCsv = path.join(runFolder, `${inputBase}_results.csv`);
+  const defaultPublicationsCsv = path.join(
+    runFolder,
+    `${inputBase}_trial_publications.csv`
+  );
   const defaultProgressFile = path.join(
     runFolder,
     `${inputBase}_progress.json`
@@ -112,11 +195,15 @@ function parseArgs(argv) {
   const resolvedJsonDir = options.jsonDir
     ? path.resolve(options.jsonDir)
     : defaultJsonDir;
+  const resolvedPublicationsCsv = options.publicationsCsv
+    ? path.resolve(options.publicationsCsv)
+    : defaultPublicationsCsv;
 
   return {
     ...options,
     input: resolvedInput,
     outputCsv: resolvedOutputCsv,
+    publicationsCsv: resolvedPublicationsCsv,
     jsonDir: resolvedJsonDir,
     progressFile: resolvedProgressFile,
     runFolder,
@@ -134,15 +221,41 @@ function ensureOutputCsv(filePath) {
   const header = [
     "nct_id",
     "trial_id",
+    "llm_provider",
+    "llm_model",
     "tool_results",
     "has_error",
     "tool_prompted_pmids",
     "tool_result_pmids",
+    "tool_prompted_publication_ids",
+    "tool_result_publication_ids",
     "tool_ident_steps",
     "earliest_result_publication",
     "earliest_result_publication_date",
     "failed_publication_discoveries",
     "failed_result_discoveries",
+  ];
+  fs.writeFileSync(filePath, stringify([header]));
+}
+
+function ensurePublicationsCsv(filePath) {
+  if (fs.existsSync(filePath)) return;
+  const header = [
+    "trial_id",
+    "llm_provider",
+    "llm_model",
+    "publication_id",
+    "source_type",
+    "title",
+    "is_trial_results",
+    "detection_success",
+    "detection_reason",
+    "pmid",
+    "doi",
+    "local_paper_key",
+    "local_pdf_path",
+    "corpus_score",
+    "corpus_direct_registry_match",
   ];
   fs.writeFileSync(filePath, stringify([header]));
 }
@@ -193,35 +306,47 @@ function normalizeProgress(progress) {
   });
 }
 
-function loadProgress(progressFile, inputPath) {
+function loadProgress(progressFile, inputPath, llmNamespace) {
   if (!fs.existsSync(progressFile)) {
-    return { input: inputPath, rows: {}, durationsMs: [] };
+    return { input: inputPath, llmNamespace, rows: {}, durationsMs: [] };
   }
 
+  let parsed;
   try {
-    const parsed = JSON.parse(fs.readFileSync(progressFile, "utf8"));
-    if (parsed.input && parsed.input !== inputPath) {
-      console.warn(
-        `Progress file references ${parsed.input}, but current input is ${inputPath}. Starting fresh.`
-      );
-      return { input: inputPath, rows: {} };
-    }
-    const progress = {
-      input: inputPath,
-      rows: parsed.rows || {},
-      durationsMs: parsed.durationsMs || [],
-    };
-    normalizeProgress(progress);
-    return progress;
+    parsed = JSON.parse(fs.readFileSync(progressFile, "utf8"));
   } catch (error) {
     console.error("Failed to read progress file. Starting fresh.", error);
-    return { input: inputPath, rows: {}, durationsMs: [] };
+    return { input: inputPath, llmNamespace, rows: {}, durationsMs: [] };
   }
+  if (parsed.input && parsed.input !== inputPath) {
+    console.warn(
+      `Progress file references ${parsed.input}, but current input is ${inputPath}. Starting fresh.`
+    );
+    return { input: inputPath, llmNamespace, rows: {}, durationsMs: [] };
+  }
+  const hasExistingRows = Object.keys(parsed.rows || {}).length > 0;
+  const previousNamespace =
+    parsed.llmNamespace || (hasExistingRows ? "deepseek__deepseek-flash" : null);
+  if (previousNamespace && previousNamespace !== llmNamespace) {
+    throw new Error(
+      `Progress belongs to LLM ${previousNamespace}, but current LLM is ${llmNamespace}. ` +
+        "Use a new output directory and progress file."
+    );
+  }
+  const progress = {
+    input: inputPath,
+    llmNamespace,
+    rows: parsed.rows || {},
+    durationsMs: parsed.durationsMs || [],
+  };
+  normalizeProgress(progress);
+  return progress;
 }
 
 function saveProgress(progressFile, progress) {
   const payload = {
     input: progress.input,
+    llmNamespace: progress.llmNamespace,
     rows: progress.rows,
     durationsMs: progress.durationsMs || [],
   };
@@ -257,27 +382,21 @@ function shouldProcessRow(progress, rowIndex, retryErrors) {
 }
 
 function extractTrialId(row) {
-  const key =
-    Object.keys(row).find((name) => {
-      const normalized = name.toLowerCase();
-      return (
-        normalized === "nct_id" ||
-        normalized === "nctid" ||
-        normalized === "trial_id" ||
-        normalized === "trialid"
-      );
-    }) || null;
-  return key ? (row[key] || "").trim() : "";
+  return extractTrialIdFromCsvRow(row);
 }
 
 function appendSummaryRow(outputCsv, summary) {
   const row = [
     summary.nct_id,
     summary.trial_id,
-    summary.tool_results,
-    summary.has_error,
+    summary.llm_provider,
+    summary.llm_model,
+    summary.tool_results ? "TRUE" : "FALSE",
+    summary.has_error ? "TRUE" : "FALSE",
     summary.tool_prompted_pmids,
     summary.tool_result_pmids,
+    summary.tool_prompted_publication_ids,
+    summary.tool_result_publication_ids,
     summary.tool_ident_steps,
     summary.earliest_result_publication,
     summary.earliest_result_publication_date,
@@ -285,6 +404,33 @@ function appendSummaryRow(outputCsv, summary) {
     summary.failed_result_discoveries,
   ];
   fs.appendFileSync(outputCsv, stringify([row]));
+}
+
+function appendPublicationRows(publicationsCsv, trialId, detectionResults) {
+  const rows = detectionResults.map((detection) => {
+    const publication = detection.publication || {};
+    const sources = detection.sources || [];
+    return [
+      trialId,
+      getLlmProvider(),
+      getLlmModel(),
+      detection.publicationId || "",
+      sources.includes("user_corpus") ? "user_corpus" : "external",
+      publication.title || "",
+      detection.hasResults === true ? "TRUE" : "FALSE",
+      detection.success === true ? "TRUE" : "FALSE",
+      detection.result?.reason || detection.reason || detection.error || "",
+      detection.pmid || "",
+      detection.doi || "",
+      detection.localPaperKey || "",
+      publication.localPdfRelativePath || "",
+      publication.corpusScore ?? "",
+      publication.corpusDirectRegistryMatch === true ? "TRUE" : "FALSE",
+    ];
+  });
+  if (rows.length > 0) {
+    fs.appendFileSync(publicationsCsv, stringify(rows));
+  }
 }
 
 function buildSummary({
@@ -295,17 +441,23 @@ function buildSummary({
   rowError,
 }) {
   const promptedPmids = detectionResults.map((res) => res.pmid).filter(Boolean);
+  const promptedPublicationIds = detectionResults
+    .map((res) => res.publicationId)
+    .filter(Boolean);
 
   const positives = detectionResults.filter((res) => res.hasResults === true);
 
   const toolResultPmids = positives.map((res) => res.pmid).filter(Boolean);
+  const toolResultPublicationIds = positives
+    .map((res) => res.publicationId)
+    .filter(Boolean);
   const toolIdentSteps = [
     ...new Set(positives.flatMap((res) => res.sources || [])),
   ].filter(Boolean);
 
   // Find the earliest result publication
   const positivesWithDates = positives.filter(
-    (res) => res.pmid && res.publicationDate
+    (res) => res.publicationId && res.publicationDate
   );
 
   let earliestResultPublication = "";
@@ -322,7 +474,7 @@ function buildSummary({
     });
 
     const earliest = sorted[0];
-    earliestResultPublication = earliest.pmid;
+    earliestResultPublication = earliest.publicationId;
     earliestResultPublicationDate = earliest.publicationDate;
   }
 
@@ -339,10 +491,14 @@ function buildSummary({
   return {
     nct_id: trialId,
     trial_id: trialId,
+    llm_provider: getLlmProvider(),
+    llm_model: getLlmModel(),
     tool_results: positives.length > 0,
     has_error: hasError,
     tool_prompted_pmids: promptedPmids.join(","),
     tool_result_pmids: toolResultPmids.join(","),
+    tool_prompted_publication_ids: promptedPublicationIds.join(","),
+    tool_result_publication_ids: toolResultPublicationIds.join(","),
     tool_ident_steps: toolIdentSteps.join(","),
     earliest_result_publication: earliestResultPublication,
     earliest_result_publication_date: earliestResultPublicationDate,
@@ -370,13 +526,21 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
   let detectionResults = [];
 
   try {
-    const trialData = await registrationDiscovery(trialId);
+    const trialData =
+      options.registrationSource === "csv"
+        ? registrationFromCsvRow(row)
+        : await registrationDiscovery(trialId);
     if (trialData) {
       writeRegistrationLiveCache(trialId, trialData);
     }
     // Uses default live strategies from config
     const [publications = [], pubErrors = []] = await publicationDiscovery(
-      trialId
+      trialId,
+      undefined,
+      {
+        userCorpusPath: options.userCorpusPath,
+        userCorpusTopK: options.userCorpusTopK,
+      }
     );
 
     // Apply validation filtering if enabled
@@ -411,25 +575,34 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
 
     publicationErrors = pubErrors || [];
 
-    const publicationsWithPmids = (eligiblePublications || []).filter(
-      (pub) => !!pub?.pmid
+    const publicationsWithIdentifiers = (eligiblePublications || []).filter(
+      (publication) => publicationIdentifier(publication)
     );
 
     // Track failed result discoveries separately
     const failedResultDiscoveries = [];
 
     detectionResults = await Promise.all(
-      publicationsWithPmids.map(async (pub) => {
+      publicationsWithIdentifiers.map(async (pub) => {
+        const identifier = publicationIdentifier(pub);
         try {
-          const detection = await resultsDiscovery(trialId, pub.pmid);
+          const detection = await resultsDiscovery(trialId, identifier);
           const hasResults = detection?.content?.hasResults === true;
           return {
-            pmid: pub.pmid,
+            publicationId: identifier,
+            pmid: pub.pmid || null,
+            doi: pub.doi || null,
+            localPaperKey: pub.localPaperKey || null,
             publicationDate: pub.publicationDate || null,
             sources: Array.isArray(pub.sources) ? pub.sources : [],
             publication: {
               title: pub.title || null,
               doi: pub.doi || null,
+              localPaperKey: pub.localPaperKey || null,
+              localPdfRelativePath: pub.localPdfRelativePath || null,
+              corpusScore: pub.corpusScore ?? null,
+              corpusDirectRegistryMatch:
+                pub.corpusDirectRegistryMatch ?? null,
             },
             result: detection?.content || null,
             hasResults,
@@ -438,16 +611,24 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
           };
         } catch (error) {
           console.error(
-            `    ⚠ Result discovery failed for PMID ${pub.pmid}: ${error.message}`
+            `    ⚠ Result discovery failed for ${identifier}: ${error.message}`
           );
-          failedResultDiscoveries.push(pub.pmid);
+          failedResultDiscoveries.push(identifier);
           return {
-            pmid: pub.pmid,
+            publicationId: identifier,
+            pmid: pub.pmid || null,
+            doi: pub.doi || null,
+            localPaperKey: pub.localPaperKey || null,
             publicationDate: pub.publicationDate || null,
             sources: Array.isArray(pub.sources) ? pub.sources : [],
             publication: {
               title: pub.title || null,
               doi: pub.doi || null,
+              localPaperKey: pub.localPaperKey || null,
+              localPdfRelativePath: pub.localPdfRelativePath || null,
+              corpusScore: pub.corpusScore ?? null,
+              corpusDirectRegistryMatch:
+                pub.corpusDirectRegistryMatch ?? null,
             },
             result: null,
             hasResults: false,
@@ -471,6 +652,11 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
     const payload = {
       rowIndex,
       trial_id: trialId,
+      llm: {
+        provider: getLlmProvider(),
+        model: getLlmModel(),
+        cacheNamespace: getLlmCacheNamespace(),
+      },
       trial: trialData,
       publications: eligiblePublications,
       publicationsFilteredByStartDate: publicationsBeforeStart,
@@ -482,17 +668,26 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
       processedAt: new Date().toISOString(),
     };
 
-    const jsonPath = path.join(options.jsonDir, `${trialId}.json`);
+    const jsonPath = path.join(
+      options.jsonDir,
+      `${encodeURIComponent(trialId)}.json`
+    );
     fs.writeFileSync(jsonPath, JSON.stringify(payload, null, 2));
     recordRowStatus(progress, rowIndex, { jsonWritten: true });
     saveProgress(options.progressFile, progress);
 
     appendSummaryRow(options.outputCsv, summary);
+    appendPublicationRows(options.publicationsCsv, trialId, detectionResults);
     recordRowStatus(progress, rowIndex, { csvAppended: true });
     saveProgress(options.progressFile, progress);
 
     recordRowStatus(progress, rowIndex, {
       trial_id: trialId,
+      llm: {
+        provider: getLlmProvider(),
+        model: getLlmModel(),
+        cacheNamespace: getLlmCacheNamespace(),
+      },
       status: "success",
       error: null,
       jsonWritten: true,
@@ -517,7 +712,9 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
       publicationErrors,
       processedAt: new Date().toISOString(),
     };
-    const fileSafe = trialId || `row-${String(rowIndex + 1).padStart(4, "0")}`;
+    const fileSafe = trialId
+      ? encodeURIComponent(trialId)
+      : `row-${String(rowIndex + 1).padStart(4, "0")}`;
     const errorJsonPath = path.join(options.jsonDir, `${fileSafe}_error.json`);
     fs.writeFileSync(errorJsonPath, JSON.stringify(errorPayload, null, 2));
 
@@ -541,9 +738,11 @@ async function main() {
     ensureDir(options.runFolder);
   }
   ensureDir(path.dirname(options.outputCsv));
+  ensureDir(path.dirname(options.publicationsCsv));
   ensureDir(options.jsonDir);
   ensureDir(path.dirname(options.progressFile));
   ensureOutputCsv(options.outputCsv);
+  ensurePublicationsCsv(options.publicationsCsv);
 
   const rows = readInputRows(options.input, options.delimiter);
   if (rows.length === 0) {
@@ -575,14 +774,40 @@ async function main() {
       options.runFolder || path.dirname(options.outputCsv)
     }\n`
   );
+  console.log(
+    options.registrationSource === "csv"
+      ? "Registration source: CSV rows (registry websites will not be requested)."
+      : "Registration source: registry websites."
+  );
 
-  const progress = loadProgress(options.progressFile, options.input);
+  const progress = loadProgress(
+    options.progressFile,
+    options.input,
+    getLlmCacheNamespace()
+  );
 
-  const plan = rows
+  const matchingRows = rows
     .map((row, index) => ({ row, rowIndex: index }))
+    .filter(({ row }) => {
+      if (!options.trialId) return true;
+      return (
+        extractTrialId(row).toLowerCase() === options.trialId.toLowerCase()
+      );
+    });
+
+  if (matchingRows.length === 0) {
+    console.log(`No row found for trial ID ${options.trialId}.`);
+    return;
+  }
+
+  let plan = matchingRows
     .filter(({ rowIndex }) =>
       shouldProcessRow(progress, rowIndex, options.retryErrors)
     );
+
+  if (options.limit !== null) {
+    plan = plan.slice(0, options.limit);
+  }
 
   if (plan.length === 0) {
     console.log(
@@ -594,7 +819,7 @@ async function main() {
   }
 
   console.log(
-    `Ready to process ${plan.length} of ${rows.length} row(s)${
+    `Ready to process ${plan.length} of ${matchingRows.length} matching row(s)${
       options.retryErrors ? " (retrying errors only)" : ""
     }.`
   );
@@ -615,10 +840,10 @@ async function main() {
         durations.length > 0
           ? durations.reduce((sum, val) => sum + val, 0) / durations.length
           : 0;
-      const completed = durations.length;
-      const remaining = Math.max(rows.length - completed, 0);
+      const completedThisRun = successCount + failureCount + 1;
+      const remaining = Math.max(plan.length - completedThisRun, 0);
       const estRemainingMs = avgRowMs * remaining;
-      const estTotalMs = avgRowMs * rows.length;
+      const estTotalMs = avgRowMs * plan.length;
       console.log(
         `  ⏱ Avg row: ${formatAvg(avgRowMs)} | ETA remaining: ${formatDuration(
           estRemainingMs

@@ -5,12 +5,20 @@ import cors from "@koa/cors";
 import { registrationDiscovery } from "../discovery/registration.js";
 import { publicationDiscovery } from "../discovery/publication/index.js";
 import { resultsDiscovery } from "../discovery/results.js";
+import { getLlmModel } from "../utils/llm.js";
 
-// To avoid rate limit on chatgpt
+// Limit publications sent to LLM result detection.
 const LIMIT_PUBS = 15;
 
-const ALLOWED_MODELS = ["gpt-5.1", "gpt-5-mini-2025-08-07"];
-const ALLOWED_REASONING = ["minimal", "low", "medium", "high"];
+const ALLOWED_REASONING = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+];
 
 /**
  * Parse and validate optional model/reasoning query params.
@@ -21,10 +29,10 @@ function parseModelOverrides(ctx) {
   const overrides = {};
 
   if (model) {
-    if (!ALLOWED_MODELS.includes(model)) {
+    if (model !== getLlmModel()) {
       ctx.status = 400;
       ctx.body = {
-        error: `Invalid model "${model}". Allowed: ${ALLOWED_MODELS.join(", ")}`,
+        error: `Invalid model "${model}". Configured model: ${getLlmModel()}`,
       };
       return null;
     }
@@ -151,7 +159,7 @@ app.use(router.routes());
 app.use(router.allowedMethods());
 
 // Start the Koa server
-const PORT = 3001;
+const PORT = Number(process.env.PORT || 3001);
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });

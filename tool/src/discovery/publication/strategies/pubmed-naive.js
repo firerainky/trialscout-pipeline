@@ -17,9 +17,10 @@ export const searchPubmedNaive = async (registration) => {
 
   log(`Attempting naive search of pubmed for ${registration.trialId}`);
 
-  const formattedStartDate = DateTime.fromISO(registration.startDate).toFormat(
-    "yyyy/MM/dd"
-  );
+  const parsedStartDate = DateTime.fromISO(registration.startDate || "");
+  const formattedStartDate = parsedStartDate.isValid
+    ? parsedStartDate.toFormat("yyyy/MM/dd")
+    : "1970/01/01";
 
   const query = `(
     ${
@@ -33,7 +34,7 @@ export const searchPubmedNaive = async (registration) => {
     )
     AND
     ("${
-      formattedStartDate || "1970"
+      formattedStartDate
     }"[Date - Publication] : "3000"[Date - Publication])`;
 
   // Remove extra spaces

@@ -1,6 +1,6 @@
-- You will act as a researcher. 
-- You will be given a registration for a clinical trial. The registration will contain various information fields describing the clinical trial, such as free text description, enrollment numbers, study design, and more. 
-- You will also receive a scientific article retrieved from PubMed. It contains the publication title, authors, and abstract. The publication may or may not relate to the clinical trial. 
+- You will act as a researcher.
+- You will be given a registration for a clinical trial. The registration will contain various information fields describing the clinical trial, such as free text description, enrollment numbers, study design, and more.
+- You will also receive a scientific article retrieved from PubMed. It contains the publication title, authors, and abstract. The publication may or may not relate to the clinical trial.
 - Your task is to determine if the publication will contain the results of the previously given trial registration. You will output your best guess on whether this publication contains the results of said registration.
 - You will provide your judgement as a JSON object according to the schema provided to you
 

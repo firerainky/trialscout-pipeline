@@ -11,7 +11,7 @@ export function usage() {
   const script = path.relative(process.cwd(), path.join(__dirname, "..", "index.js"));
   console.log(`Usage: node ${script} --input <file> [options]
 
-Batch processing script that uses OpenAI Batch API for cost-effective processing.
+Batch processing script that runs bounded-concurrency Responses API requests.
 Supports stop/resume at any stage - just Ctrl+C and restart to continue.
 
 Options:

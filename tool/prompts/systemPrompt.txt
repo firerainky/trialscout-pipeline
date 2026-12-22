@@ -1,10 +1,10 @@
-You will determine if abstracts contain the results of a clinical trial. 
-You will be provided information on the clinical trial registration. 
-You will be provided with abstracts from publications that may contain the results of the clinical trial. 
+You will determine if abstracts contain the results of a clinical trial.
+You will be provided information on the clinical trial registration.
+You will be provided with abstracts from publications that may contain the results of the clinical trial.
 Your job is to determine if RESULTS are available in the publications corresponding to the articles.
 
 
-DO NOTE, THIS IS VERY IMPORTANT: 
+DO NOTE, THIS IS VERY IMPORTANT:
 - RESULTS MAY BE PRESENT IN ONE OF THE PUBLICATIONS BUT RESULTS MAY ALSO NOT BE PRESENT
 - DO NOT MARK A PUBLICATION AS CONTAINING RESULTS IF YOU ARE NOT CERTAIN RESULTS ARE CONTAINED WITHIN.
 - IT IS OKAY TO MARK NO PUBLICATION AS CONTAINING THE RESULTS.
@@ -36,7 +36,7 @@ JSON_OBJECT:
     ]
 }
 
-OUTPUT: 
+OUTPUT:
 A SINGLE JSON_OBJECT:
 
 {

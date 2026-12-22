@@ -5,6 +5,7 @@ import {
 } from "../registry/ctgov.js";
 import { discoverRegistration as discoverEuctrRegistration } from "../registry/euctr.js";
 import { discoverRegistration as discoverDrksRegistration } from "../registry/drks.js";
+import { discoverRegistration as discoverChctrRegistration } from "../registry/chctr.js";
 import { writeRegistrationLiveCache } from "../utils/server_utils.js";
 import { detectRegistryType, REGISTRY_TYPES } from "../registry/utils.js";
 import { log } from "../utils/utils.js";
@@ -38,6 +39,10 @@ export async function registrationDiscovery(trialId, { localRegistrations } = {}
 
     case REGISTRY_TYPES.DRKS:
       registration = await discoverDrksRegistration(trialId);
+      break;
+
+    case REGISTRY_TYPES.CHCTR:
+      registration = await discoverChctrRegistration(trialId);
       break;
 
     default:

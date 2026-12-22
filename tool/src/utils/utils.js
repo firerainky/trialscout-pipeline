@@ -6,6 +6,7 @@ import config from "config";
 import path from "path";
 import { fileURLToPath } from "url";
 import PQueue from "p-queue";
+import { PUBMED_API_KEY } from "./pubmed_config.js";
 
 const optionDefinitions = [
   { name: "nct", alias: "n", type: String },
@@ -49,9 +50,15 @@ export const retryAsync = async (fn, options = {}) => {
 
 // Rate limiting for PubMed API using p-queue
 // Handles both concurrency limiting and rate limiting automatically
+const hasPubmedApiKey = Boolean(PUBMED_API_KEY);
+
+export const pubmedRateLimit = hasPubmedApiKey
+  ? { concurrency: 4, intervalCap: 4 }
+  : { concurrency: 1, intervalCap: 1 };
+
 const pubmedQueue = new PQueue({
-  concurrency: 4, // Max 4 concurrent requests
-  intervalCap: 8, // Max 8 requests per second (safe margin under 10 rps)
+  concurrency: pubmedRateLimit.concurrency,
+  intervalCap: pubmedRateLimit.intervalCap,
   interval: 1000, // Per 1 second window
   timeout: 30000, // 30 second timeout per request
 });
@@ -100,26 +107,41 @@ export const logTimeAndCost = ({ t1, t2, tokens, nCases }) => {
       elapsedSeconds / 60
     )} minutes. Time per request = ${
       elapsedSeconds / nCases
-    } seconds. Total tokens used = ${tokens}. Total cost on GPT 4o mini: ${roundNumber(
-      (tokens / 1000000) * 0.15
-    )}$`
+    } seconds. Total tokens used = ${tokens}.`
   );
 };
 
+export const publicationIdentifier = (publication) => {
+  const pmid = String(publication?.pmid || "").trim();
+  if (pmid) {
+    return `pmid:${pmid}`;
+  }
+  const doi = String(publication?.doi || "").trim().toLocaleLowerCase("en");
+  if (doi) {
+    return `doi:${doi}`;
+  }
+  const localPaperKey = String(publication?.localPaperKey || "").trim();
+  if (localPaperKey) {
+    return `local:${localPaperKey}`;
+  }
+  return null;
+};
+
 export const removeDuplicatePublications = (publications) => {
-  // Remove duplicates based on pmid
   const uniquePubSet = publications.reduce((prev, cur) => {
-    const curPmid = cur?.pmid;
-    if (!curPmid) {
-      throw new Error(`No pmid found in publication ${JSON.stringify(cur)}`);
+    const identifier = publicationIdentifier(cur);
+    if (!identifier) {
+      throw new Error(
+        `No PMID, DOI, or local paper key found in publication ${JSON.stringify(cur)}`
+      );
     }
-    if (prev[curPmid]) {
-      prev[curPmid].sources = [
-        ...new Set([...cur?.sources, ...prev[curPmid]?.sources]),
+    if (prev[identifier]) {
+      prev[identifier].sources = [
+        ...new Set([...(cur?.sources || []), ...(prev[identifier]?.sources || [])]),
       ];
       return prev;
     }
-    prev[curPmid] = structuredClone(cur);
+    prev[identifier] = structuredClone(cur);
     return prev;
   }, {});
   return Object.values(uniquePubSet);

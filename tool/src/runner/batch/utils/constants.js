@@ -1,4 +1,4 @@
-// OpenAI Batch API limit
+// Guardrail for locally executed LLM batches.
 export const BATCH_API_LIMIT = 50000;
 
 // Stage constants for state machine

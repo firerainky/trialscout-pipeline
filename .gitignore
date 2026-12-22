@@ -30,6 +30,8 @@ tool/batch_results/*
 !tool/batch_results/**/.empty
 
 # Output (regenerated)
+/outputs/
+/tmp/
 tool/out/*
 !tool/out/.empty
 
@@ -37,3 +39,36 @@ tool/out/*
 *.zip
 ~$*.docx
 ~$*.xlsx
+
+raw/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Unified pipeline runtime artifacts
+workspace/
+pipeline/configs/provider.toml
+pipeline/configs/regcheck.toml
+pipeline/dist/
+
+# Local installations, private inputs and generated artifacts
+.trialscout/
+.env.*
+!.env.example
+/datasets/
+/analysis/
+/tool/data/
+*.pdf
+*.xlsx
+*.xlsm
+*.rda
+*.csv
+!examples/trials.csv
+!pipeline/src/trial_pipeline/data/rubric-example.csv
+
+# Local release bundles and checksums
+/dist/

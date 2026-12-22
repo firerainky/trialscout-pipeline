@@ -1,11 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import OpenAI from "openai";
 import { STAGES } from "../utils/constants.js";
 import { ensureDir } from "../utils/io.js";
 import { saveProgress } from "../utils/progress.js";
-
-const openai = new OpenAI();
 
 export async function stageResultGenProcess({ options, progress }) {
   console.log("\n[RESULT_GEN_PROCESS] Processing completed chunks...");
@@ -52,20 +49,11 @@ export async function stageResultGenProcess({ options, progress }) {
   for (const chunk of completedChunks) {
     console.log(`  → Processing chunk ${chunk.index}...`);
 
-    if (!chunk.outputFileId) {
-      throw new Error(`Chunk ${chunk.index} has no output file ID`);
+    if (!chunk.outputFilePath) {
+      throw new Error(`Chunk ${chunk.index} has no output file path`);
     }
 
-    // Download output file
-    const fileResponse = await openai.files.content(chunk.outputFileId);
-    const fileContent = await fileResponse.text();
-
-    // Save output file
-    const chunkOutputPath = path.join(
-      options.batchDir,
-      `result_gen_output_chunk_${chunk.index}.jsonl`
-    );
-    fs.writeFileSync(chunkOutputPath, fileContent);
+    const fileContent = fs.readFileSync(chunk.outputFilePath, "utf8");
 
     // Process results from this chunk
     const lines = fileContent.trim().split("\n");

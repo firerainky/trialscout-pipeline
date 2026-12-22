@@ -5,8 +5,13 @@ import {
 } from "../../../utils/utils.js";
 import { cacheResultToFile } from "../../../utils/cache.js";
 import { z } from "zod";
-import { zodTextFormat } from "openai/helpers/zod";
-import OpenAI from "openai";
+import {
+  createStructuredLlmResponse,
+  getLlmCacheNamespace,
+  getLlmModel,
+  getLlmProvider,
+} from "../../../utils/llm.js";
+import { sanitizeRegistrationForLlm } from "../../../utils/registration_privacy.js";
 import fs from "fs";
 import config from "config";
 import ncbi from "node-ncbi";
@@ -27,18 +32,19 @@ const systemPromptPubmedSearchGeneration = fs
   .toString();
 
 export const searchPubmedGptQuery = async (registration, overrides = {}) => {
-  log(`Attempting GPT query generation for ${registration.trialId}`);
-  const openai = new OpenAI();
+  log(`Attempting ${getLlmProvider()} query generation for ${registration.trialId}`);
 
-  // Do not want GPT getting confused here
-  const filteredRegistration = { ...registration };
+  // Remove fields that could bias query generation.
+  const filteredRegistration = sanitizeRegistrationForLlm(registration);
   delete filteredRegistration.hasResults;
   delete filteredRegistration.publicationPmid;
 
-  const modelV1 = overrides.model || config.get("live.modelQueryV1");
+  const modelV1 = overrides.model || getLlmModel();
   const reasoningEffort =
     overrides.reasoning || config.get("live.reasoningEffortQueryV1");
-  const res = await openai.responses.parse({
+  const res = await createStructuredLlmResponse({
+    schema: PubmedGptQueryOutput,
+    schemaName: "pubmed_search_format",
     model: modelV1,
     reasoning: { effort: reasoningEffort },
     input: [
@@ -51,17 +57,14 @@ export const searchPubmedGptQuery = async (registration, overrides = {}) => {
         content: JSON.stringify(filteredRegistration),
       },
     ],
-    text: {
-      format: zodTextFormat(PubmedGptQueryOutput, "pubmed_search_format"),
-    },
   });
 
   log(
-    `GPT generated pubmed search string for ${registration?.trialId}`
+    `${getLlmProvider()} generated pubmed search string for ${registration?.trialId}`
   );
 
   const tokens = res?.usage?.total_tokens || 0;
-  global.pubmedTokens += tokens;
+  global.pubmedTokens = (global.pubmedTokens || 0) + tokens;
 
   const searchString = res.output_parsed.search_string;
   const pubmedRes = await retryAsync(
@@ -69,7 +72,7 @@ export const searchPubmedGptQuery = async (registration, overrides = {}) => {
       rateLimitedPubmedCall(
         () =>
           ncbi.pubmed.search(searchString, undefined, ENHANCED_SEARCH_LIMIT),
-        `GPT-enhanced search: ${registration.trialId}`
+          `LLM-enhanced search: ${registration.trialId}`
       ),
     { retries: 3, minTimeout: 1000, label: `PubMed enhanced search` }
   );
@@ -94,7 +97,7 @@ export const searchPubmedGptQueryCached = async (
   }
   return await cacheResultToFile(
     () => searchPubmedGptQuery(registration),
-    `gpt-pubmed-${registration?.trialId}`,
+    `gpt-pubmed-${getLlmCacheNamespace()}-${registration?.trialId}`,
     "gpt_queries"
   );
 };

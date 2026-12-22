@@ -46,6 +46,7 @@ import {
   searchPubmedGptQueryBatchV2,
   searchPubmedGptQueryBatchV2Cached,
 } from "./strategies/pubmed-gpt-v2-batch.js";
+import { searchUserCorpus } from "./strategies/user-corpus.js";
 
 // Re-export schemas and constants for backward compatibility
 export { PUB_SOURCE, PubmedGptQueryOutput, PubmedGptQueryOutputV2 };
@@ -66,6 +67,7 @@ const SEARCH_FUNCTIONS = {
   [PUB_SOURCE.PUBMED_GPT_V2_LIVE_CACHED]: searchPubmedGptQueryV2Cached,
   [PUB_SOURCE.PUBMED_GPT_V2_BATCH]: searchPubmedGptQueryBatchV2,
   [PUB_SOURCE.PUBMED_GPT_V2_BATCH_CACHED]: searchPubmedGptQueryBatchV2Cached,
+  [PUB_SOURCE.USER_CORPUS]: searchUserCorpus,
 };
 
 /**
@@ -123,15 +125,24 @@ export const discoverPublications = async (
 
 const addBackSource = (pubs, pubsWithSource) => {
   return pubs.map((pub) => {
-    const sourcesPmid = pubsWithSource
-      .filter((p) => p.pmid === pub.pmid)
-      .map((p) => p.sources)
-      .flat();
+    const sourcesPmid = pub.pmid
+      ? pubsWithSource
+          .filter((p) => p.pmid === pub.pmid)
+          .map((p) => p.sources)
+          .flat()
+      : [];
 
-    const sourcesDoi = pubsWithSource
-      .filter((p) => p.doi === pub.doi)
-      .map((p) => p.sources)
-      .flat();
+    const sourcesDoi = pub.doi
+      ? pubsWithSource
+          .filter(
+            (p) =>
+              p.doi &&
+              p.doi.toLocaleLowerCase("en") ===
+                pub.doi.toLocaleLowerCase("en")
+          )
+          .map((p) => p.sources)
+          .flat()
+      : [];
 
     const sources = [...new Set([...sourcesPmid, ...sourcesDoi])];
 
@@ -157,7 +168,13 @@ export async function publicationDiscovery(
   }
 
   // Use provided strategies or default to live config
-  const effectiveStrategies = strategies || config.get("live.strategies");
+  const effectiveStrategies = [...(strategies || config.get("live.strategies"))];
+  if (
+    overrides.userCorpusPath &&
+    !effectiveStrategies.includes(PUB_SOURCE.USER_CORPUS)
+  ) {
+    effectiveStrategies.push(PUB_SOURCE.USER_CORPUS);
+  }
 
   const { discoveredPublications, errors } = await discoverPublications(
     registration,
@@ -177,10 +194,21 @@ export async function publicationDiscovery(
   // Fetch the abstracts from PubMed
   const pubsWithAbstracts = await fetchPubmedRefs(discoveredPmids);
 
-  const pubsWithSource = addBackSource(
+  const pubmedPublications = addBackSource(
     pubsWithAbstracts,
     discoveredPublications
   );
+  const doiOnlyPublications = uniquePublications.filter(
+    (publication) => !publication.pmid && publication.doi
+  );
+  const localPublications = uniquePublications.filter(
+    (publication) => publication.localPaperKey
+  );
+  const pubsWithSource = [
+    ...pubmedPublications,
+    ...doiOnlyPublications,
+    ...localPublications,
+  ];
 
   writePublicationsLiveCache(pubsWithSource);
 

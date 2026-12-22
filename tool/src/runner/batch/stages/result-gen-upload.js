@@ -1,14 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import config from "config";
-import OpenAI from "openai";
+import {
+  executeLlmRequests,
+  getLlmProvider,
+} from "../../../utils/llm.js";
 import { STAGES } from "../utils/constants.js";
 import { saveProgress } from "../utils/progress.js";
 
-const openai = new OpenAI();
-
 export async function stageResultGenUpload({ options, progress }) {
-  console.log("\n[RESULT_GEN_UPLOAD] Uploading batch chunks...");
+  console.log(
+    `\n[RESULT_GEN_UPLOAD] Running result chunks through ${getLlmProvider()}...`
+  );
 
   const resultDetection = progress.batchJobs.resultDetection;
   if (!resultDetection || !resultDetection.chunks) {
@@ -73,40 +76,39 @@ export async function stageResultGenUpload({ options, progress }) {
     `  → Uploading ${chunksToUpload.length} chunk${chunksToUpload.length > 1 ? "s" : ""} in parallel (${Math.ceil(chunksToUpload.reduce((sum, c) => sum + c.estimatedTokens, 0) / 1000000)}M tokens)...`
   );
 
-  // Upload all eligible chunks in parallel
-  const completionWindow = config.get("batch.completionWindow");
-
-  const uploadPromises = chunksToUpload.map(async (chunk) => {
+  // Run eligible chunks sequentially; requests within a chunk use bounded concurrency.
+  for (const chunk of chunksToUpload) {
     const chunkPath = path.join(options.batchDir, chunk.inputFile);
-
-    // Upload file
-    const file = await openai.files.create({
-      file: fs.createReadStream(chunkPath),
-      purpose: "batch",
+    const requests = fs
+      .readFileSync(chunkPath, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    const results = await executeLlmRequests(requests, {
+      concurrency: config.get("batch.localConcurrency"),
     });
-
-    // Create batch job
-    const batch = await openai.batches.create({
-      input_file_id: file.id,
-      endpoint: "/v1/responses",
-      completion_window: completionWindow,
-    });
+    const outputFilePath = path.join(
+      options.batchDir,
+      `result_gen_output_chunk_${chunk.index}.jsonl`
+    );
+    fs.writeFileSync(
+      outputFilePath,
+      results.map((result) => JSON.stringify(result)).join("\n")
+    );
 
     // Update chunk metadata
-    chunk.status = "uploaded";
-    chunk.batchId = batch.id;
-    chunk.inputFileId = file.id;
+    chunk.status = "completed";
+    chunk.outputFilePath = outputFilePath;
     chunk.uploadedAt = new Date().toISOString();
+    chunk.completedAt = new Date().toISOString();
 
     // Increment daily token usage
     dailyTokensUsed.tokens += chunk.estimatedTokens;
 
-    console.log(`  ✓ Chunk ${chunk.index} uploaded: ${batch.id}`);
-
-    return batch;
-  });
-
-  await Promise.all(uploadPromises);
+    const failures = results.filter((result) => result.error).length;
+    console.log(`  ✓ Chunk ${chunk.index} completed (${failures} errors)`);
+  }
 
   console.log(
     `  → Daily quota now: ${Math.ceil(dailyTokensUsed.tokens / 1000000)}M/${Math.ceil(maxTokensPerDay / 1000000)}M tokens used`
@@ -120,6 +122,6 @@ export async function stageResultGenUpload({ options, progress }) {
     );
   }
 
-  progress.stage = STAGES.RESULT_GEN_POLL;
+  progress.stage = STAGES.RESULT_GEN_PROCESS;
   saveProgress(options.progressFile, progress);
 }
