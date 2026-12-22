@@ -3,7 +3,7 @@
 [English](README.md) · 简体中文 · [查看报告样例](examples/report.md)
 
 > 本项目基于 Love Ahnström 在卡罗琳斯卡医学院开发的 [TrialScout](https://github.com/lahnstrom/trialscout)。
-> TrialScout Contributors 独立维护本衍生版本。本版本不代表原作者或其所在机构的官方立场。
+> zhengkanyan 独立维护本衍生版本。本版本不代表原作者或其所在机构的官方立场。
 
 TrialScout Pipeline 帮助研究者从临床试验注册号查找关联论文，核对论文报告的结局与注册计划是否一致。候选清单、审核决定、PDF 提取文本和证据引文都保存在本地工作区。
 
@@ -85,7 +85,7 @@ uv run --project pipeline --locked trial-pipeline status --workspace workspace/m
 | 来源 | 主要贡献 |
 | --- | --- |
 | Love Ahnström · 原版 TrialScout | Node.js 检索引擎，ClinicalTrials.gov、旧版欧盟注册平台和 DRKS 接入，PubMed 与 Google Scholar 检索，模型筛选、提示词、缓存和批处理 |
-| TrialScout Contributors · 本衍生版本 | 扩展检索引擎，新增 ChiCTR 接入、WHO ICTRP 单独查询、本地文献库、Python 审核流程、PDF 提取、六维比对、Agent Skill、合成示例和安全检查 |
+| zhengkanyan · 本衍生版本 | 扩展检索引擎，新增 ChiCTR 接入、WHO ICTRP 单独查询、本地文献库、Python 审核流程、PDF 提取、六维比对、Agent Skill、合成示例和安全检查 |
 
 本仓库保留[上游基线](https://github.com/lahnstrom/trialscout/commit/9bc5fe91d8d7f6597bbc9ae47c120bffc764cdc5)及此前的提交。
 原版研究数据和分析仍存在于 Git 历史中，当前文件树和发布 ZIP 均不包含这些材料。

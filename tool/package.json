@@ -7,7 +7,7 @@
     "start": "node src/runner/server.js",
     "server": "node src/runner/server.js"
   },
-  "author": "TrialScout Contributors",
+  "author": "zhengkanyan",
   "license": "MIT",
   "description": "TrialScout Pipeline discovery tools derived from TrialScout by Love Ahnström",
   "dependencies": {

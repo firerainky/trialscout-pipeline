@@ -6,11 +6,11 @@ Base commit: 9bc5fe91d8d7f6597bbc9ae47c120bffc764cdc5
 
 TrialScout supplied the Node.js registry and publication discovery engine,
 model-based result screening, prompts, caching and batch workflows.
-TrialScout Contributors adapted that code and added registry adapters, local
+zhengkanyan adapted that code and added registry adapters, local
 corpus search, a Python review and comparison pipeline, PDF text extraction,
 the agent workflow, synthetic demo, security checks and release packaging.
-The contributor label describes this extension. It does not replace the
-original author's credit or imply endorsement by the author or institution.
+This attribution applies to the extension. No endorsement by the original
+author or institution is implied.
 
 Upstream commits retain their original authors and historical research files.
 The current distribution excludes the upstream research datasets and analyses.

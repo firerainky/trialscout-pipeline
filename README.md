@@ -3,8 +3,8 @@
 English · [简体中文](README.zh-CN.md) · [Sample report](examples/report.md)
 
 > Based on [TrialScout](https://github.com/lahnstrom/trialscout), developed by
-> Love Ahnström at Karolinska Institutet. TrialScout Contributors independently
-> maintain this extension. No endorsement by the original author or institution is implied.
+> Love Ahnström at Karolinska Institutet. zhengkanyan independently
+> maintains this extension. No endorsement by the original author or institution is implied.
 
 TrialScout Pipeline helps researchers find publications linked to a registered clinical
 trial and compare what the investigators planned with what they reported.
@@ -109,7 +109,7 @@ original sources before drawing research conclusions.
 | Source | Contributions |
 | --- | --- |
 | Love Ahnström · original TrialScout | Node.js engine, ClinicalTrials.gov, legacy EU and DRKS integrations, PubMed and Google Scholar discovery, model screening, prompts, caches and batch processing |
-| TrialScout Contributors · this extension | Changes to the engine, ChiCTR support, separate WHO ICTRP lookup, local corpus search, Python review workflow, PDF extraction, six-dimension comparison, agent Skill, synthetic demo and security checks |
+| zhengkanyan · this extension | Changes to the engine, ChiCTR support, separate WHO ICTRP lookup, local corpus search, Python review workflow, PDF extraction, six-dimension comparison, agent Skill, synthetic demo and security checks |
 
 The Git history retains the [upstream base](https://github.com/lahnstrom/trialscout/commit/9bc5fe91d8d7f6597bbc9ae47c120bffc764cdc5)
 and earlier commits, including original research datasets and analyses.
