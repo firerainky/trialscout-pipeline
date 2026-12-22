@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 1.0.0 (2026-12-22)
 
 First independent source and Skill distribution, derived from upstream TrialScout
 at `9bc5fe9`. The upstream project's release numbering is independent.

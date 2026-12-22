@@ -4,7 +4,9 @@ title: "TrialScout Pipeline"
 message: "Please cite this software and record the exact version or commit used. For the full workflow, cite both this extension and the original TrialScout by Love Ahnström."
 authors:
   - name: "zhengkanyan"
-version: "0.1.0"
+version: "1.0.0"
+date-released: 2026-12-22
+repository-code: "https://github.com/firerainky/trialscout-pipeline"
 license: MIT
 abstract: "A local workflow for discovering trial publications, reviewing links, extracting PDF text and comparing registered and reported outcomes."
 keywords:
