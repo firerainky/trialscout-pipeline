@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 import {
   log,
   retryAsync,
@@ -14,14 +15,6 @@ const SERPER_API_KEY = process.env.SERPER_API_KEY;
 
 const fuseOptions = {
   keys: ["title"],
-};
-
-const externalErrorSummary = (error) => {
-  const status = error?.response?.status;
-  const code = error?.code;
-  return [error?.message || "Unknown external request error", status && `HTTP ${status}`, code]
-    .filter(Boolean)
-    .join("; ");
 };
 
 const serperSearch = async (trialId) => {
@@ -121,11 +114,7 @@ export const findWithTitle = async (
     console.log("No PubMed or Crossref article found with title ", title);
     return null;
   } catch (error) {
-    console.error(
-      `Failed to search for article with title ${title}: ${externalErrorSummary(
-        error
-      )}`
-    );
+    console.error("Publication lookup failed:", safeError(error));
     return null;
   }
 };

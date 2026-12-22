@@ -26,7 +26,7 @@ For a repeat run with uv networking disabled, use `make demo-offline`.
 No Make? Run the same demo directly, including in PowerShell:
 
 ```sh
-uv run --project pipeline --locked --no-dev --group demo python scripts/demo.py
+uv run --project pipeline --locked --no-dev python scripts/demo.py
 ```
 
 Each run creates a fresh `workspace/demo/run-*/` directory. Open the **Report**
@@ -45,7 +45,7 @@ It illustrates the workflow. It does not measure model accuracy.
 
 ## Work with your own trial
 
-For live discovery, install Node.js 22.7+ and npm alongside uv. Run these
+For live discovery, install Node.js 22.13+ and npm alongside uv. Run these
 commands from the root on macOS, Linux or WSL:
 
 ```sh

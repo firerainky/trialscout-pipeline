@@ -6,7 +6,7 @@ fictional input that reproduces the issue and the expected behavior.
 
 ## Local development
 
-Start a branch from main. Install uv, Node.js 22.7+, npm and Make, then run
+Start a branch from main. Install uv, Node.js 22.13+, npm and Make, then run
 from the repository root:
 
 ```sh

@@ -121,7 +121,7 @@ evidence. This independent MIT edition builds on Love Ahnström's TrialScout.
 - Download `trialscout-{release}-source.zip` and run `make demo` from the
   extracted folder with uv and Make. First use may download dependencies.
 - For agent use, extract `trialscout-workflow-{release}.zip` into your skills
-  directory and follow SKILL.md. Live discovery also needs Node.js 22.7+,
+  directory and follow SKILL.md. Live discovery also needs Node.js 22.13+,
   npm and your own service credentials.
 - The fictional demo uses preset judgments. It demonstrates one discrepancy
   and five dimensions with insufficient evidence. Check original evidence
@@ -136,7 +136,7 @@ evidence. This independent MIT edition builds on Love Ahnström's TrialScout.
 - 下载并解压 `trialscout-{release}-source.zip`。安装 uv 和 Make 后，在根目录
   运行 `make demo`。首次运行可能需要下载依赖。
 - 使用 Agent 时，将 `trialscout-workflow-{release}.zip` 解压到技能目录，
-  按 SKILL.md 配置。在线检索还需要 Node.js 22.7+、npm 和自己的服务凭据。
+  按 SKILL.md 配置。在线检索还需要 Node.js 22.13+、npm 和自己的服务凭据。
 - 合成演示使用预设判断，展示一项差异和五项证据不足的维度。
   研究使用前请核实原始证据。在线服务可能接收私有材料并收费，
   提交前请阅读 PRIVACY.md。

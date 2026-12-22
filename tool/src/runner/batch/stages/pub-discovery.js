@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 import { publicationDiscovery } from "../../../discovery/publication/index.js";
 import { maxDateFilter, minDateFilter } from "../../../utils/utils.js";
 import { STAGES } from "../utils/constants.js";
@@ -88,11 +89,11 @@ export async function stagePubDiscovery({ rows, options, progress }) {
       );
       processCount += 1;
     } catch (error) {
-      console.error(`  ✗ Failed ${trialId}: ${error.message}`);
+      console.error(`  ✗ Failed ${trialId}: ${safeError(error)}`);
       recordRowStatus(progress, i, {
         trial_id: trialId,
         status: "error",
-        error: `Publication discovery failed: ${error.message}`,
+        error: `Publication discovery failed: ${safeError(error)}`,
       });
     }
 

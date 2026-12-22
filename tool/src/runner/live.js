@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { safeError } from "../utils/safe-error.js";
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
@@ -315,7 +316,7 @@ function loadProgress(progressFile, inputPath, llmNamespace) {
   try {
     parsed = JSON.parse(fs.readFileSync(progressFile, "utf8"));
   } catch (error) {
-    console.error("Failed to read progress file. Starting fresh.", error);
+    console.error("Failed to read progress file. Starting fresh.", safeError(error));
     return { input: inputPath, llmNamespace, rows: {}, durationsMs: [] };
   }
   if (parsed.input && parsed.input !== inputPath) {
@@ -611,7 +612,7 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
           };
         } catch (error) {
           console.error(
-            `    ⚠ Result discovery failed for ${identifier}: ${error.message}`
+            `    ⚠ Result discovery failed for ${identifier}: ${safeError(error)}`
           );
           failedResultDiscoveries.push(identifier);
           return {
@@ -634,7 +635,7 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
             hasResults: false,
             tokens: null,
             success: false,
-            error: error.message,
+            error: safeError(error),
           };
         }
       })
@@ -703,12 +704,11 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
       })`
     );
   } catch (error) {
-    console.error(`  ✗ Failed ${trialId}: ${error.message}`);
+    console.error(`  ✗ Failed ${trialId}: ${safeError(error)}`);
     const errorPayload = {
       rowIndex,
       trial_id: trialId,
-      error: error.message,
-      stack: error.stack,
+      error: safeError(error),
       publicationErrors,
       processedAt: new Date().toISOString(),
     };
@@ -721,7 +721,7 @@ async function processRow({ row, rowIndex, totalRows, options, progress }) {
     recordRowStatus(progress, rowIndex, {
       trial_id: trialId,
       status: "error",
-      error: error.message,
+      error: safeError(error),
     });
     saveProgress(options.progressFile, progress);
 
@@ -895,6 +895,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("Fatal error:", error);
+  console.error("Fatal error:", safeError(error));
   process.exit(1);
 });

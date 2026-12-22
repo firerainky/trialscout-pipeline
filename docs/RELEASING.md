@@ -7,7 +7,7 @@ creates a tag, publishes a release or uploads to a package registry.
 
 ## Candidate checklist
 
-1. Use a clean clone with Git, uv, Node.js 22.7+, npm and Make. Review
+1. Use a clean clone with Git, uv, Node.js 22.13+, npm and Make. Review
    `git status`, the Git history and the explicit [inventory](../scripts/release-files.txt).
    Reject credentials, real trials, private paths and unpublished materials.
    Check third-party notices, dependency licenses and advisories.

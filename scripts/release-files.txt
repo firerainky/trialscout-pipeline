@@ -56,6 +56,7 @@ runtime pipeline/src/trial_pipeline/regcheck.py
 runtime pipeline/src/trial_pipeline/retry.py
 runtime pipeline/src/trial_pipeline/review.py
 runtime pipeline/src/trial_pipeline/search.py
+runtime pipeline/src/trial_pipeline/synthetic_pdf.py
 runtime pipeline/src/trial_pipeline/workflow.py
 runtime pipeline/tests/fixtures/trialscout_live_payload.json
 source pipeline/tests/test_cli.py
@@ -80,6 +81,7 @@ source pipeline/tests/test_search_workflow.py
 source pipeline/tests/test_trialscout_adapter.py
 source pipeline/tests/test_workflow.py
 runtime pipeline/uv.lock
+source scripts/audit.sh
 source scripts/check_release.py
 source scripts/demo.py
 source scripts/package_trialscout_skill.py
@@ -149,6 +151,7 @@ runtime tool/src/utils/llm.js
 runtime tool/src/utils/pubmed_config.js
 runtime tool/src/utils/pubmed_utils.js
 runtime tool/src/utils/registration_privacy.js
+runtime tool/src/utils/safe-error.js
 runtime tool/src/utils/server_utils.js
 runtime tool/src/utils/utils.js
 source tool/test/chctr.test.js
@@ -157,5 +160,6 @@ source tool/test/csv-registration.test.js
 source tool/test/deepseek.test.js
 source tool/test/pubmed-config.test.js
 source tool/test/retry-detections.test.js
+source tool/test/security.test.js
 source tool/test/user-corpus.test.js
 source tool/test/who-ictrp.test.js

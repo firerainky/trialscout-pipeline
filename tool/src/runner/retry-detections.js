@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { safeError } from "../utils/safe-error.js";
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
@@ -278,7 +279,7 @@ async function retryDetection(task, options) {
     }
   }
   task.detection.success = false;
-  task.detection.error = lastError?.message || "Unknown retry error";
+  task.detection.error = safeError(lastError);
   return { success: false, attempts: options.attempts, error: task.detection.error };
 }
 
@@ -385,7 +386,7 @@ async function main() {
 
 if (path.resolve(process.argv[1] || "") === __filename) {
   main().catch((error) => {
-    console.error(`Fatal error: ${error.message}`);
+    console.error(`Fatal error: ${safeError(error)}`);
     process.exit(1);
   });
 }

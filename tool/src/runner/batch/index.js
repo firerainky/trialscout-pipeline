@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { safeError } from "../../utils/safe-error.js";
 import "dotenv/config";
 import path from "node:path";
 import process from "node:process";
@@ -120,7 +121,7 @@ async function main() {
         );
       }
     } catch (error) {
-      console.error(`\n✗ Error in stage ${currentStage}: ${error.message}`);
+      console.error(`\n✗ Error in stage ${currentStage}: ${safeError(error)}`);
       console.error(`  You can restart the script to resume from this stage.`);
       throw error;
     }
@@ -153,6 +154,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("Fatal error:", error);
+  console.error("Fatal error:", safeError(error));
   process.exit(1);
 });

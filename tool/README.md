@@ -4,7 +4,7 @@ Node.js tool for automated clinical trial publication discovery and results dete
 
 ## Prerequisites
 
-- **Node.js** v22.7+ (uses ES modules)
+- **Node.js** v22.13+ (uses ES modules)
 - **OpenAI-compatible Responses API key** — for LLM query generation and results detection
 - **Serper.dev API key** — for Google Scholar publication discovery
 - **NCBI API key** (optional) — for higher PubMed rate limits

@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 import fs from "node:fs";
 import path from "node:path";
 import { STAGES } from "../utils/constants.js";
@@ -65,7 +66,7 @@ export async function stageResultGenProcess({ options, progress }) {
       const customId = result.custom_id; // Format: "NCT123__12345678"
 
       if (result.error) {
-        console.error(`    ✗ Error for ${customId}: ${result.error.message}`);
+        console.error(`    ✗ Error for ${customId}: ${safeError(result.error)}`);
         errorCount += 1;
         continue;
       }
@@ -92,7 +93,7 @@ export async function stageResultGenProcess({ options, progress }) {
         successCount += 1;
       } catch (error) {
         console.error(
-          `    ✗ Failed to parse result for ${customId}: ${error.message}`
+          `    ✗ Failed to parse result for ${customId}: ${safeError(error)}`
         );
         errorCount += 1;
       }

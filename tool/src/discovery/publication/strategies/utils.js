@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 /**
  * Parses PubMed's date format to ISO date string
  * @param {string} pubDateString - Date string in format "YYYY/MM/DD HH:MM"
@@ -33,7 +34,7 @@ export const parsePubDate = (pubDateString) => {
 
     return isoDate;
   } catch (error) {
-    console.error(`Failed to parse pubDate: ${pubDateString}`, error);
+    console.error(`Failed to parse pubDate: ${pubDateString}`, safeError(error));
     return null;
   }
 };

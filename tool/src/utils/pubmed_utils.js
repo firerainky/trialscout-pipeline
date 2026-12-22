@@ -222,28 +222,6 @@ const extractMetadata = (data) => {
   });
 };
 
-export const convertDoisToPmids = async (dois) => {
-  const url = `https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/?tool=results-detector&email=love.ahnstrom%40ki.se&ids=${dois?.join(
-    ","
-  )}&idtype=doi&format=json`;
-  const req = await fetch(url);
-  const data = await req.json();
-  if (data?.status !== "ok") {
-    throw new Error(
-      `'Failed to convert DOIs to PMIDs', status: ${data?.status}`
-    );
-  }
-  const records = data?.records;
-
-  const result = records?.map((record) => {
-    return {
-      doi: record?.doi,
-      pmid: record?.pmid,
-    };
-  });
-  return result;
-};
-
 export const convertDoisToPmidsSearch = async (dois) => {
   const searchString = dois.map((doi) => `${doi}[doi]`).join(" OR ");
 

@@ -44,10 +44,10 @@ def check(root: Path) -> None:
         print(
             result.stdout.strip()
             if result.returncode == 0
-            else "Discovery: check Node.js 22.7+ and run make setup"
+            else "Discovery: check Node.js 22.13+ and run make setup"
         )
     else:
-        print("Discovery: install Node.js 22.7+ and run make setup")
+        print("Discovery: install Node.js 22.13+ and run make setup")
     path = root / "pipeline/configs/provider.toml"
     if not path.exists():
         print("AI comparison: run make config")

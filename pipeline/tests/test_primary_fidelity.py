@@ -2,7 +2,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from reportlab.pdfgen.canvas import Canvas
+from trial_pipeline.synthetic_pdf import write_example_pdf
 
 from trial_pipeline import primary_fidelity
 from trial_pipeline.models import (
@@ -16,12 +16,7 @@ from trial_pipeline.workflow import WorkflowStage, inspect_workspace
 
 
 def _write_pdf(path: Path, doi: str) -> None:
-    document = Canvas(str(path))
-    for text in (f"A primary trial results paper\nDOI: {doi}",):
-        for index, line in enumerate(text.splitlines()):
-            document.drawString(72, 720 - 14 * index, line)
-        document.showPage()
-    document.save()
+    write_example_pdf(path, (f"A primary trial results paper\nDOI: {doi}",))
 
 
 def test_import_primary_fidelity_creates_comparison_ready_workspace(

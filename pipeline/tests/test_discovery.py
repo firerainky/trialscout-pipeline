@@ -108,8 +108,8 @@ def test_discovery_preserves_failure_log(tmp_path: Path) -> None:
         return subprocess.CompletedProcess(
             args,
             2,
-            stdout="partial output",
-            stderr="provider failed",
+            stdout="X-API-KEY: fictional-test-key",
+            stderr="Authorization: Bearer fictional-test-key",
         )
 
     workspace = tmp_path / "workspace"
@@ -123,8 +123,7 @@ def test_discovery_preserves_failure_log(tmp_path: Path) -> None:
 
     run_directory = workspace / "imports" / "trialscout" / "chictr-onc-99000001"
     log = (run_directory / "trialscout.log").read_text(encoding="utf-8")
-    assert "EXIT CODE\n2" in log
-    assert "provider failed" in log
+    assert log == "EXIT CODE\n2\n"
     assert not (workspace / "trials").exists()
 
 

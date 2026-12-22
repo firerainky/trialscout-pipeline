@@ -1,3 +1,4 @@
+import { safeError } from "../utils/safe-error.js";
 /**
  * Fetch registration data from the Chinese Clinical Trial Registry (ChiCTR).
  *
@@ -1076,7 +1077,7 @@ if (isDirectExecution) {
     downloadRegistrationXml(trialId, outputPath).then(
       (savedPath) => console.log(`Saved ChiCTR XML to ${savedPath}`),
       (error) => {
-        console.error(error.message);
+        console.error(safeError(error));
         process.exitCode = 1;
       }
     );

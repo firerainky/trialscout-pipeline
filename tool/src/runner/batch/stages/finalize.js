@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 import fs from "node:fs";
 import path from "node:path";
 import { stringify } from "csv-stringify/sync";
@@ -51,7 +52,7 @@ export async function stageFinalize({ rows, options, progress }) {
           try {
             detection = JSON.parse(fs.readFileSync(resultPath, "utf8"));
           } catch (parseError) {
-            loadError = `Parse error: ${parseError.message}`;
+            loadError = `Parse error: ${safeError(parseError)}`;
             failedResultDiscoveries.push(pub.pmid);
           }
         } else {
@@ -184,11 +185,11 @@ export async function stageFinalize({ rows, options, progress }) {
 
       successCount += 1;
     } catch (error) {
-      console.error(`  ✗ Failed to finalize ${trialId}: ${error.message}`);
+      console.error(`  ✗ Failed to finalize ${trialId}: ${safeError(error)}`);
       recordRowStatus(progress, i, {
         trial_id: trialId,
         status: "error",
-        error: `Finalization failed: ${error.message}`,
+        error: `Finalization failed: ${safeError(error)}`,
       });
       errorCount += 1;
     }

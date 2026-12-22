@@ -1,9 +1,10 @@
 UV = uv run --project pipeline --locked
-DEMO = $(UV) --no-dev --group demo
+DEMO = $(UV) --no-dev
 
 .PHONY: help demo demo-offline setup config doctor test
 
 help:
+	@echo "make audit         Audit dependencies and scan committed files (requires Gitleaks)"
 	@echo "make demo          Run a synthetic review (uv only)"
 	@echo "make demo-offline  Repeat with networking disabled in uv"
 	@echo "make setup         Install Python and Node dependencies and create local configs"
@@ -22,7 +23,7 @@ demo-offline:
 	$(DEMO) --offline python scripts/demo.py
 
 setup:
-	@node -e 'const [major,minor]=process.versions.node.split(".").map(Number); if(major<22 || (major===22 && minor<7)){console.error("Node.js 22.7+ required");process.exit(1)}'
+	@node -e 'const [major,minor]=process.versions.node.split(".").map(Number); if(major<22 || (major===22 && minor<13)){console.error("Node.js 22.13+ required");process.exit(1)}'
 	uv sync --project pipeline --locked
 	npm ci --prefix tool --no-fund --no-audit
 	$(MAKE) config
@@ -55,3 +56,7 @@ release-check:
 	$(MAKE) release DIST="$$dir"; \
 	$(UV) python scripts/check_release.py "$$dir"; \
 	echo "Verified packages in $$dir"
+
+.PHONY: audit
+audit:
+	sh scripts/audit.sh

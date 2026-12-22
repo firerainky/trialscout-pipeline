@@ -1,3 +1,4 @@
+import { safeError } from "./safe-error.js";
 import commandLineArgs from "command-line-args";
 import pRetry, { AbortError } from "p-retry";
 import axios from "axios";
@@ -42,7 +43,7 @@ export const retryAsync = async (fn, options = {}) => {
     minTimeout,
     onFailedAttempt: (error) => {
       log(
-        `[RETRY ${label}] Attempt ${error.attemptNumber} failed: ${error.message}. ${error.retriesLeft} retries left.`
+        `[RETRY ${label}] Attempt ${error.attemptNumber} failed: ${safeError(error)}. ${error.retriesLeft} retries left.`
       );
     },
   });
@@ -91,7 +92,7 @@ export const rateLimitedPubmedCall = async (fn, label = "PubMed call") => {
       return result;
     } catch (error) {
       const errorMessage = `[${timestamp()}] [PUBMED-QUEUE] #${callId} Failed: ${label} - ${
-        error.message
+        safeError(error)
       }`;
       console.log(errorMessage);
       throw new Error(errorMessage);

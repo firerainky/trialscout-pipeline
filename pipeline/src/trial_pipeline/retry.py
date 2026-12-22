@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import shlex
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .discovery import TrialScoutRunError, default_trialscout_directory
+from .discovery import TrialScoutRunError, default_trialscout_directory, render_run_log
 from .export import export_trialscout_payload
 from .models import make_storage_key
 
@@ -27,18 +26,6 @@ class DetectionRetryResult:
     recovered: int
     failed_after: int
     imported_workspaces: int
-
-
-def _render_log(
-    command: Sequence[str], completed: subprocess.CompletedProcess[str]
-) -> str:
-    rendered = " ".join(shlex.quote(part) for part in command)
-    return (
-        f"COMMAND\n{rendered}\n\n"
-        f"EXIT CODE\n{completed.returncode}\n\n"
-        f"STDOUT\n{completed.stdout or ''}\n\n"
-        f"STDERR\n{completed.stderr or ''}\n"
-    )
 
 
 def _workspace_root_for_batch(batch_directory: Path) -> Path:
@@ -100,7 +87,7 @@ def retry_trialscout_detections(
         check=False,
     )
     log_path = batch / "retry-detections.log"
-    log_path.write_text(_render_log(command, completed), encoding="utf-8")
+    log_path.write_text(render_run_log(completed), encoding="utf-8")
     if completed.returncode != 0:
         raise TrialScoutRunError(
             f"TrialScout detection retry failed with exit code "

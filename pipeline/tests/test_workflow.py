@@ -2,7 +2,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from reportlab.pdfgen.canvas import Canvas
+from trial_pipeline.synthetic_pdf import write_example_pdf
 import pytest
 
 from trial_pipeline.cli import main
@@ -48,12 +48,7 @@ def confirm_results(workspace: Path) -> None:
 
 
 def make_pdf(path: Path) -> Path:
-    document = Canvas(str(path))
-    for text in ("Trial outcomes and adverse events",):
-        for index, line in enumerate(text.splitlines()):
-            document.drawString(72, 720 - 14 * index, line)
-        document.showPage()
-    document.save()
+    write_example_pdf(path, ("Trial outcomes and adverse events",))
     return path
 
 
@@ -153,12 +148,7 @@ def test_unusable_fulltext_suggests_explicit_replacement(tmp_path: Path) -> None
     workspace = make_workspace(tmp_path)
     confirm_results(workspace)
     scanned_pdf = tmp_path / "scanned.pdf"
-    document = Canvas(str(scanned_pdf))
-    for text in ("",):
-        for index, line in enumerate(text.splitlines()):
-            document.drawString(72, 720 - 14 * index, line)
-        document.showPage()
-    document.save()
+    write_example_pdf(scanned_pdf, ("",))
     import_publication_pdf(workspace, "pmid-99000001", scanned_pdf)
 
     candidate = inspect_workspace(workspace).candidates[0]

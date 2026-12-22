@@ -2,7 +2,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from reportlab.pdfgen.canvas import Canvas
+from trial_pipeline.synthetic_pdf import write_example_pdf
 import pytest
 
 from trial_pipeline.cli import main
@@ -29,12 +29,7 @@ REVIEW_KEY = "chictr-onc-99000001__pmid-99000001"
 
 
 def make_pdf(path: Path) -> Path:
-    document = Canvas(str(path))
-    for text in ("Methods, outcomes, results, and adverse events",):
-        for index, line in enumerate(text.splitlines()):
-            document.drawString(72, 720 - 14 * index, line)
-        document.showPage()
-    document.save()
+    write_example_pdf(path, ("Methods, outcomes, results, and adverse events",))
     return path
 
 

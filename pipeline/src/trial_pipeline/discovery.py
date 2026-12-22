@@ -171,17 +171,9 @@ def _error_from_payload(path: Path) -> str:
     return str(error).strip() if error else f"TrialScout failed; see {path}"
 
 
-def _render_log(
-    command: Sequence[str],
-    completed: subprocess.CompletedProcess[str],
-) -> str:
-    rendered_command = " ".join(command)
-    return (
-        f"COMMAND\n{rendered_command}\n\n"
-        f"EXIT CODE\n{completed.returncode}\n\n"
-        f"STDOUT\n{completed.stdout or ''}\n\n"
-        f"STDERR\n{completed.stderr or ''}\n"
-    )
+def render_run_log(completed: subprocess.CompletedProcess[str]) -> str:
+    """Keep only status because provider errors and arguments may include secrets."""
+    return f"EXIT CODE\n{completed.returncode}\n"
 
 
 def run_trialscout_discovery(
@@ -266,7 +258,7 @@ def run_trialscout_discovery(
         text=True,
         check=False,
     )
-    _write_text_atomic(log_path, _render_log(command, completed))
+    _write_text_atomic(log_path, render_run_log(completed))
     if completed.returncode != 0:
         raise TrialScoutRunError(
             f"TrialScout failed with exit code {completed.returncode}; see {log_path}"
@@ -366,7 +358,7 @@ def run_trialscout_batch_discovery(
         text=True,
         check=False,
     )
-    _write_text_atomic(log_path, _render_log(command, completed))
+    _write_text_atomic(log_path, render_run_log(completed))
     if completed.returncode != 0:
         raise TrialScoutRunError(
             f"TrialScout batch failed with exit code {completed.returncode}; "

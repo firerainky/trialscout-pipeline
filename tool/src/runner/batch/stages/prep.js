@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 import { registrationDiscovery } from "../../../discovery/registration.js";
 import { STAGES } from "../utils/constants.js";
 import { extractTrialId } from "../utils/io.js";
@@ -37,11 +38,11 @@ export async function stagePrepRegistrations({ rows, options, progress }) {
         fetchCount += 1;
       }
     } catch (error) {
-      console.error(`  ✗ Failed to fetch ${trialId}: ${error.message}`);
+      console.error(`  ✗ Failed to fetch ${trialId}: ${safeError(error)}`);
       recordRowStatus(progress, i, {
         trial_id: trialId,
         status: "error",
-        error: `Registration fetch failed: ${error.message}`,
+        error: `Registration fetch failed: ${safeError(error)}`,
       });
     }
 

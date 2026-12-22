@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 import fs from "node:fs";
 import path from "node:path";
 import config from "config";
@@ -39,7 +40,7 @@ export async function stageQueryGenProcess({ options, progress }) {
       const trialId = result.custom_id;
 
       if (result.error) {
-        console.error(`    ✗ Error for ${trialId}: ${result.error.message}`);
+        console.error(`    ✗ Error for ${trialId}: ${safeError(result.error)}`);
         errorCountV1 += 1;
         continue;
       }
@@ -55,7 +56,7 @@ export async function stageQueryGenProcess({ options, progress }) {
         successCountV1 += 1;
       } catch (error) {
         console.error(
-          `    ✗ Failed to parse result for ${trialId}: ${error.message}`
+          `    ✗ Failed to parse result for ${trialId}: ${safeError(error)}`
         );
         errorCountV1 += 1;
       }
@@ -90,7 +91,7 @@ export async function stageQueryGenProcess({ options, progress }) {
       const trialId = result.custom_id;
 
       if (result.error) {
-        console.error(`    ✗ Error for ${trialId}: ${result.error.message}`);
+        console.error(`    ✗ Error for ${trialId}: ${safeError(result.error)}`);
         errorCountV2 += 1;
         continue;
       }
@@ -106,7 +107,7 @@ export async function stageQueryGenProcess({ options, progress }) {
         successCountV2 += 1;
       } catch (error) {
         console.error(
-          `    ✗ Failed to parse result for ${trialId}: ${error.message}`
+          `    ✗ Failed to parse result for ${trialId}: ${safeError(error)}`
         );
         errorCountV2 += 1;
       }

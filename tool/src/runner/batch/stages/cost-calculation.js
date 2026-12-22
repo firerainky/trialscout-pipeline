@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 import fs from "node:fs";
 import path from "node:path";
 import { STAGES } from "../utils/constants.js";
@@ -212,7 +213,7 @@ function processOutputFile(filePath) {
         registryBreakdown[registryName].reasoningOutputCost += callCost.reasoningOutputCost;
       }
     } catch (parseError) {
-      errors.push(`JSON parse error: ${parseError.message}`);
+      errors.push(`JSON parse error: ${safeError(parseError)}`);
     }
   }
 

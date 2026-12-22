@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from reportlab.pdfgen.canvas import Canvas
+from trial_pipeline.synthetic_pdf import write_example_pdf
 import pytest
 from pydantic import ValidationError
 
@@ -24,12 +24,7 @@ PUBLICATION_KEY = "pmid-99000001"
 
 
 def make_pdf(path: Path, page_texts: tuple[str, ...]) -> Path:
-    document = Canvas(str(path))
-    for text in page_texts:
-        for index, line in enumerate(text.splitlines()):
-            document.drawString(72, 720 - 14 * index, line)
-        document.showPage()
-    document.save()
+    write_example_pdf(path, page_texts)
     return path
 
 

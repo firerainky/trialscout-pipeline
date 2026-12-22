@@ -44,9 +44,7 @@ def test_retry_runs_candidate_runner_and_reimports_workspaces(tmp_path: Path) ->
     runner.write_text("// fake retry runner\n", encoding="utf-8")
     calls: list[Sequence[str]] = []
 
-    def fake_run(
-        args: Sequence[str], **_: object
-    ) -> subprocess.CompletedProcess[str]:
+    def fake_run(args: Sequence[str], **_: object) -> subprocess.CompletedProcess[str]:
         calls.append(args)
         (batch / "retry_report.json").write_text(
             json.dumps(
@@ -60,7 +58,9 @@ def test_retry_runs_candidate_runner_and_reimports_workspaces(tmp_path: Path) ->
             ),
             encoding="utf-8",
         )
-        return subprocess.CompletedProcess(args, 0, stdout="ok", stderr="")
+        return subprocess.CompletedProcess(
+            args, 0, stdout="fake private data", stderr="fake provider key"
+        )
 
     result = retry_trialscout_detections(
         batch,
@@ -71,6 +71,7 @@ def test_retry_runs_candidate_runner_and_reimports_workspaces(tmp_path: Path) ->
         run_process=fake_run,
     )
 
+    assert result.log_path.read_text() == "EXIT CODE\n0\n"
     command = calls[0]
     assert command[command.index("--attempts") + 1] == "4"
     assert command[command.index("--timeout") + 1] == "240"

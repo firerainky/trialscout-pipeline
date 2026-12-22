@@ -1,3 +1,4 @@
+import { safeError } from "../utils/safe-error.js";
 /**
  * Read clinical-trial registrations from the WHO ICTRP Search Portal.
  *
@@ -615,7 +616,7 @@ if (isDirectExecution) {
     downloadRegistrationJson(trialId, outputPath).then(
       (savedPath) => console.log(`Saved WHO ICTRP registration to ${savedPath}`),
       (error) => {
-        console.error(error.message);
+        console.error(safeError(error));
         process.exitCode = 1;
       }
     );

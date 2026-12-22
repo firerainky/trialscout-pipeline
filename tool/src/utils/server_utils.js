@@ -1,3 +1,4 @@
+import { safeError } from "./safe-error.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { publicationIdentifier } from "./utils.js";
 
@@ -22,7 +23,7 @@ export const fetchRegistrationLiveCache = (trialId) => {
     return JSON.parse(file);
   } catch (err) {
     console.error("Failed to fetch registration from cache");
-    console.error(err);
+    console.error(safeError(err));
     return null;
   }
 };
@@ -34,7 +35,7 @@ export const writeRegistrationLiveCache = (trialId, registration) => {
     return true;
   } catch (err) {
     console.error("Failed to write registration to cache");
-    console.error(err);
+    console.error(safeError(err));
     return false;
   }
 };
@@ -51,7 +52,7 @@ export const writePublicationsLiveCache = (publications) => {
       return true;
     } catch (err) {
       console.error("Failed to write publication to cache");
-      console.error(err);
+      console.error(safeError(err));
       return false;
     }
   });
@@ -66,7 +67,7 @@ export const fetchPublicationLiveCache = (identifier) => {
     return JSON.parse(file);
   } catch (err) {
     console.error("Failed to read publication from cache");
-    console.error(err);
+    console.error(safeError(err));
     return null;
   }
 };
@@ -103,7 +104,7 @@ export const writeResultsLiveCache = (
     return true;
   } catch (err) {
     console.error("Failed to write results to cache");
-    console.error(err);
+    console.error(safeError(err));
     return false;
   }
 };

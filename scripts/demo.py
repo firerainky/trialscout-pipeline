@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import mkdtemp
 
-from reportlab.pdfgen.canvas import Canvas
+from trial_pipeline.synthetic_pdf import write_example_pdf
 from trial_pipeline.comparison import (
     generate_comparison_report,
     import_comparison_response,
@@ -25,29 +25,18 @@ DATE = datetime(2026, 10, 4, 12, tzinfo=UTC)
 
 
 def article(path: Path) -> None:
-    pdf = Canvas(str(path), invariant=True)
-    pdf.setTitle("TrialScout | Fictional reminder study")
-    pdf.setAuthor("TrialScout demo")
-    pdf.setFont("Helvetica-Bold", 11)
-    pdf.setFillColorRGB(0.03, 0.40, 0.42)
-    pdf.drawString(54, 770, "TRIALSCOUT    /    FICTIONAL EXAMPLE")
-    pdf.setFillColorRGB(0.10, 0.17, 0.28)
-    pdf.setFont("Helvetica-Bold", 22)
-    pdf.drawString(54, 710, "Reminder cards and task completion")
-    pdf.setFont("Helvetica", 12)
-    for i, line in enumerate(
-        [
-            "Simulated trial ChiCTR-ONC-99000001 | 40 participants",
-            "Participants received a printed reminder card or no reminder.",
-            "The only primary outcome was task completion.",
-            "Task completion meant finishing all five tasks.",
-            "Observers used a checklist on day 7.",
-            "Sixteen of 20 participants with cards finished, compared with 12 of 20 controls.",
-            "Secondary outcomes and adverse events were not described.",
-        ]
-    ):
-        pdf.drawString(54, 660 - 26 * i, line)
-    pdf.save()
+    lines = [
+        "TRIALSCOUT PIPELINE    /    FICTIONAL EXAMPLE",
+        "Reminder cards and task completion",
+        "Simulated trial ChiCTR-ONC-99000001 | 40 participants",
+        "Participants received a printed reminder card or no reminder.",
+        "The only primary outcome was task completion.",
+        "Task completion meant finishing all five tasks.",
+        "Observers used a checklist on day 7.",
+        "Sixteen of 20 participants with cards finished, compared with 12 of 20 controls.",
+        "Secondary outcomes and adverse events were not described.",
+    ]
+    write_example_pdf(path, ("\n".join(lines),), heading=True)
 
 
 def run(base: Path) -> Path:

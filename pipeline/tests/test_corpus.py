@@ -3,7 +3,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from reportlab.pdfgen.canvas import Canvas
+from trial_pipeline.synthetic_pdf import write_example_pdf
 
 from trial_pipeline.cli import main
 from trial_pipeline.corpus import import_user_corpus, match_user_corpus
@@ -11,11 +11,7 @@ from trial_pipeline.corpus import import_user_corpus, match_user_corpus
 
 def make_pdf(path: Path, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    document = Canvas(str(path))
-    for index, line in enumerate(text.splitlines()):
-        document.drawString(72, 720 - 14 * index, line)
-    document.showPage()
-    document.save()
+    write_example_pdf(path, (text,))
     return path
 
 

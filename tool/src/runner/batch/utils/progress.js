@@ -1,3 +1,4 @@
+import { safeError } from "../../../utils/safe-error.js";
 import fs from "node:fs";
 import { STAGES } from "./constants.js";
 
@@ -52,7 +53,7 @@ export function loadProgress(progressFile, inputPath) {
       startedAt: parsed.startedAt || new Date().toISOString(),
     };
   } catch (error) {
-    console.error("Failed to read progress file. Starting fresh.", error);
+    console.error("Failed to read progress file. Starting fresh.", safeError(error));
     return {
       input: inputPath,
       stage: STAGES.PREP,

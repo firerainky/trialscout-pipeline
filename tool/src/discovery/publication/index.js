@@ -1,3 +1,4 @@
+import { safeError } from "../../utils/safe-error.js";
 import {
   fetchRegistrationLiveCache,
   writePublicationsLiveCache,
@@ -106,8 +107,8 @@ export const discoverPublications = async (
           }));
           return { results: resultsWithSource, fn: fn.name, error };
         } catch (error) {
-          console.error(`Error in ${fn.name}:`, error);
-          return { results: [], fn: fn.name, error: error.message };
+          console.error(`Error in ${fn.name}:`, safeError(error));
+          return { results: [], fn: fn.name, error: safeError(error) };
         }
       };
     }

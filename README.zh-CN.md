@@ -19,7 +19,7 @@ make demo
 没有 Make 时可直接运行以下命令，PowerShell 也适用。
 
 ```sh
-uv run --project pipeline --locked --no-dev --group demo python scripts/demo.py
+uv run --project pipeline --locked --no-dev python scripts/demo.py
 ```
 
 每次运行都会新建一个 `workspace/demo/run-*/` 目录。打开终端最后一行 **Report** 指向的英文报告，再查看本次目录里的 `article.pdf`，就能逐条核对引文。
@@ -33,7 +33,7 @@ uv run --project pipeline --locked --no-dev --group demo python scripts/demo.py
 
 ## 使用自己的试验数据
 
-在线检索还需要 Node.js 22.7+ 和 npm。在 macOS、Linux 或 WSL 的仓库根目录运行：
+在线检索还需要 Node.js 22.13+ 和 npm。在 macOS、Linux 或 WSL 的仓库根目录运行：
 
 ```sh
 make setup

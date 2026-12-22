@@ -1,3 +1,4 @@
+import { safeError } from "./safe-error.js";
 import fs from "fs";
 import config from "config";
 
@@ -109,7 +110,7 @@ export const cacheResultToFile = async (func, cacheKey, cacheType = null) => {
         return cachedData;
       }
     } catch (error) {
-      console.error("Failed to read cache file:", error);
+      console.error("Failed to read cache file:", safeError(error));
       global.cacheErrors = (global.cacheErrors || 0) + 1;
     }
   } else {
@@ -134,7 +135,7 @@ export const cacheResultToFile = async (func, cacheKey, cacheType = null) => {
     const ttlInfo = ttl ? `TTL: ${Math.floor(ttl / 86400)}d` : "no expiration";
     console.log(`✓ Cache WRITE (${ttlInfo}):`, cacheFileName);
   } catch (error) {
-    console.error("Failed to write cache file:", error);
+    console.error("Failed to write cache file:", safeError(error));
     global.cacheErrors = (global.cacheErrors || 0) + 1;
   }
 

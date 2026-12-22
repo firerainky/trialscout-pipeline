@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Self
 from urllib.error import HTTPError
 
-from reportlab.pdfgen.canvas import Canvas
+from trial_pipeline.synthetic_pdf import write_example_pdf
 import pytest
 
 from trial_pipeline.export import export_trialscout_payload
@@ -64,12 +64,7 @@ def make_workspace(path: Path) -> Path:
         evidence_summary="Trial ID and study characteristics agree.",
     )
     source = path / "paper.pdf"
-    document = Canvas(str(source))
-    for text in ("Methods, outcomes, results, and adverse events",):
-        for index, line in enumerate(text.splitlines()):
-            document.drawString(72, 720 - 14 * index, line)
-        document.showPage()
-    document.save()
+    write_example_pdf(source, ("Methods, outcomes, results, and adverse events",))
     import_publication_pdf(path, "pmid-99000001", source)
     return path
 

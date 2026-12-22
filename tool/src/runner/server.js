@@ -1,7 +1,8 @@
+import { safeError } from "../utils/safe-error.js";
 import "dotenv/config";
 import Koa from "koa";
-import Router from "koa-router";
-import cors from "@koa/cors";
+import Router from "@koa/router";
+import { pathToFileURL } from "node:url";
 import { registrationDiscovery } from "../discovery/registration.js";
 import { publicationDiscovery } from "../discovery/publication/index.js";
 import { resultsDiscovery } from "../discovery/results.js";
@@ -56,8 +57,20 @@ function parseModelOverrides(ctx) {
 const app = new Koa();
 const router = new Router();
 
-// Enable CORS for all origins
-app.use(cors());
+// Same-origin clients and local CLI callers only. No cross-origin API access.
+app.use(async (ctx, next) => {
+  const port = ctx.req.socket.localPort;
+  const host = ctx.get("host").toLowerCase();
+  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  const origin = ctx.get("origin");
+  if (!allowedHosts.has(host) || (origin && origin !== `http://${host}`) ||
+      ctx.get("sec-fetch-site") === "cross-site") {
+    ctx.status = 403;
+    return;
+  }
+  await next();
+});
+app.on("error", (error) => console.error("HTTP request failed:", safeError(error)));
 
 // Endpoint to fetch trial data by trial ID
 router.get("/api/trials/:nctId", async (ctx) => {
@@ -115,7 +128,7 @@ router.get("/api/publications/:nctId", async (ctx) => {
       ctx.body = { error: "Publications not found" };
     }
   } catch (error) {
-    console.error("Error retrieving trial publications:", error);
+    console.error("Error retrieving trial publications:", safeError(error));
     ctx.status = 500;
     ctx.body = {
       error: "Failed to retrieve publications for trial ID: " + trialId,
@@ -146,7 +159,7 @@ router.get("/api/results/:nctId/:pmid", async (ctx) => {
 
     ctx.body = discoveredResults;
   } catch (error) {
-    console.error("Error searching for results publications:", error);
+    console.error("Error searching for results publications:", safeError(error));
     ctx.status = 500;
     ctx.body = {
       error: `Failed to retrieve results for publication: ${pmid} and trial ${trialId}`,
@@ -158,8 +171,13 @@ router.get("/api/results/:nctId/:pmid", async (ctx) => {
 app.use(router.routes());
 app.use(router.allowedMethods());
 
-// Start the Koa server
-const PORT = Number(process.env.PORT || 3001);
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+export function startServer(port = Number(process.env.PORT || 3001)) {
+  return app.listen(port, "127.0.0.1");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const server = startServer();
+  server.on("listening", () => {
+    console.log(`Server running on http://127.0.0.1:${server.address().port}`);
+  });
+}

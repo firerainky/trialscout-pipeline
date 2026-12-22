@@ -1,3 +1,4 @@
+import { safeError } from "./safe-error.js";
 import "dotenv/config";
 import { z } from "zod";
 
@@ -74,21 +75,15 @@ export const createLlmResponse = async (
     body: JSON.stringify({ ...body, model: body?.model || getLlmModel() }),
     signal: AbortSignal.timeout(timeoutMs),
   });
+  if (!response.ok) {
+    throw Object.assign(new Error("Model request failed"), { status: response.status });
+  }
   const rawBody = await response.text();
   let parsedBody;
   try {
     parsedBody = rawBody ? JSON.parse(rawBody) : {};
   } catch {
-    throw new Error(
-      `${getLlmProvider()} returned invalid JSON (${response.status}): ${rawBody.slice(0, 300)}`
-    );
-  }
-  if (!response.ok) {
-    const message =
-      parsedBody?.error?.message ||
-      parsedBody?.message ||
-      `${getLlmProvider()} request failed with HTTP ${response.status}`;
-    throw new Error(message);
+    throw new Error("Model returned invalid JSON");
   }
   return { ...parsedBody, output_text: extractResponseText(parsedBody) };
 };
@@ -138,7 +133,7 @@ export const executeLlmRequests = async (requests, { concurrency = 3 } = {}) => 
       } catch (error) {
         results[index] = {
           custom_id: request.custom_id,
-          error: { message: error.message },
+          error: { message: safeError(error) },
         };
       }
     }
